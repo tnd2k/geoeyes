@@ -51,8 +51,10 @@ class UnwrapParams:
     ps_rate: str = "n"                         # "y" | "n" | "auto": >= ps_rate_min_ifg and >= half the arcs reliable
     ps_rate_max_arc: float = 500.0
     ps_rate_min_ifg: int = 40
-    # whole-cycle patches of single interferograms removed after the grid (unwrap/patch_cycles.py)
+    # whole-cycle patches of single interferograms removed after the grid (unwrap/patch_cycles.py), only with
+    # >= patch_cycles_min_ifg interferograms: the per-PS time model (5 terms) overfits short series
     patch_cycles: bool = False
+    patch_cycles_min_ifg: int = 40
 
 
 @dataclass
@@ -181,7 +183,10 @@ def unwrap(*, ph_patch: np.ndarray, ph_rc: np.ndarray, K: np.ndarray, coh: np.nd
         ph_uw = ph_uw + ps_model.astype(np.float32)
     ph_uw[:, np.setdiff1d(np.arange(n_ifg), idx)] = 0
     cycles = None
-    if p.patch_cycles and not p.legacy and sec.size >= 8:
+    if p.patch_cycles and not p.legacy and sec.size < max(p.patch_cycles_min_ifg, 8):
+        log.info("patch cycles not used: %d interferograms < %d (unwrap_patch_cycles_min_ifg)", sec.size,
+                 max(p.patch_cycles_min_ifg, 8))
+    elif p.patch_cycles and not p.legacy:
         from geoeyes.processing.ps.unwrap.patch_cycles import fix_patch_cycles
         t_yr = np.asarray(day, np.float64)[sec] / 365.25
         fixed, k = fix_patch_cycles(ph_uw[:, sec], t_yr, np.asarray(grid.grid_ij, np.int64) - 1, grid.nzix.shape,

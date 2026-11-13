@@ -56,8 +56,11 @@ DEFAULTS: dict[str, Any] = {
     "unwrap_ps_rate": "auto", "unwrap_ps_rate_max_arc": 500.0, "unwrap_ps_rate_min_ifg": 40,
     # unwrap_patch_cycles: after the grid, a region of one interferogram that sits a whole cycle (k × λ/2) off the
     # time series of all its PS ("oval" patches; HCMC hcm_d18: 49 % of the PS on 2024-02-28) is moved back by k
-    # (unwrap/patch_cycles.py). Off by default and with legacy_quirks; the Sentinel-1 preset turns it on
-    "unwrap_patch_cycles": "n",
+    # (unwrap/patch_cycles.py). Off by default and with legacy_quirks; the Sentinel-1 preset turns it on. Only with
+    # >= unwrap_patch_cycles_min_ifg interferograms: on CSK Hanoi (17) the per-PS time model (offset, rate, annual,
+    # look angle) overfits and the correction added patch edges (neighbour pairs ~2π apart up on 16 of 17 dates,
+    # 2026-11-13); on hcm_d18 (97) it removed them
+    "unwrap_patch_cycles": "n", "unwrap_patch_cycles_min_ifg": 40,
     # StaMPS unwrap_patch_phase: "n" (StaMPS default) grids the step-5 phase of the PS (ph_rc) and each PS adds its
     # wrapped residual to its cell; "y" grids the smoother step-4 patch phase and adds ph_rc − patch (the legacy
     # engine; a PS that moves unlike its ~160 m neighbourhood loses cycles). legacy_quirks = "y" keeps "y"
@@ -96,6 +99,19 @@ DEFAULTS: dict[str, Any] = {
     # estimated (legacy_quirks keeps it), "off" = the pixel at the DEM height
     "geolocate_dem_error": "local",
 }
+# keys added to DEFAULTS after runs existed, left out of the phase fingerprint while at their default: adding one does
+# not re-run every project (ql6_km124_141 asc: ~7 h for an unchanged result). A run that the new default would change
+# (unwrap_patch_cycles on with < 40 interferograms) keeps its output until forced (geoeyes run --force ps)
+FINGERPRINT_NEUTRAL: dict[str, Any] = {"unwrap_patch_cycles_min_ifg": 40}
+
+
+def fingerprint_table(table: dict[str, Any] | None) -> dict[str, Any]:
+    """[ps] merged with DEFAULTS, as it enters the phase fingerprint (``FINGERPRINT_NEUTRAL`` keys at their default
+    left out)."""
+    pm = {**DEFAULTS, **(table or {})}
+    return {k: v for k, v in pm.items() if not (k in FINGERPRINT_NEUTRAL and v == FINGERPRINT_NEUTRAL[k])}
+
+
 # keys read only when present (no default): with DEFAULTS, every key of [ps] the engine reads
 OPTIONAL: frozenset[str] = frozenset({"weed_arc_edge_chunk_cap", "drop_ifg_index", "deramp_non_defo",
                                       "dem_error_spatial_huber_delta"})
@@ -265,7 +281,8 @@ def engine_params(table: dict[str, Any] | None, *, wavelength: float, rho: float
                      "y" if _yes(pm["unwrap_ps_rate"]) else "n"),
             ps_rate_max_arc=float(pm["unwrap_ps_rate_max_arc"]),
             ps_rate_min_ifg=int(pm["unwrap_ps_rate_min_ifg"]),
-            patch_cycles=_yes(pm["unwrap_patch_cycles"]) and not _yes(pm["legacy_quirks"])),
+            patch_cycles=_yes(pm["unwrap_patch_cycles"]) and not _yes(pm["legacy_quirks"]),
+            patch_cycles_min_ifg=int(pm["unwrap_patch_cycles_min_ifg"])),
         scla_deramp=deramp_on, two_pass=_yes(pm["subtr_tropo"]),
         scn_time_win=float(pm["scn_time_win"]), scn_wavelength=float(pm["scn_wavelength"]),
         # the legacy engine (parity) has the StaMPS weighted mean

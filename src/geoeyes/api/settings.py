@@ -93,7 +93,7 @@ PS_GROUPS: list[tuple[str, str, list[str]]] = [
       "unwrap_grid_filter_sigma", "unwrap_grid_filter_unit", "unwrap_gold_n_win", "unwrap_gold_alpha",
       "unwrap_gold_coh_floor", "unwrap_time_win", "unwrap_la_error_flag", "unwrap_edge_velocity",
       "unwrap_max_edge_velocity", "unwrap_model_cycles", "unwrap_ps_rate", "unwrap_ps_rate_max_arc",
-      "unwrap_ps_rate_min_ifg", "unwrap_irls_iter", "unwrap_irls_target_rms", "unwrap_irls_epsilon",
+      "unwrap_ps_rate_min_ifg", "unwrap_patch_cycles_min_ifg", "unwrap_irls_iter", "unwrap_irls_target_rms", "unwrap_irls_epsilon",
       "unwrap_align_constant"]),
     ("ps-scla", "4 · PS step 7 · DEM error, orbit ramps and atmosphere",
      ["subtr_tropo", "scla_deramp", "ramp_auto_allow_planar"]),
