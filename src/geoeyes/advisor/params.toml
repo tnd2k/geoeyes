@@ -544,8 +544,8 @@ risk = """Too large: random-phase pixels fit by chance and the selection becomes
 Too small: tall buildings are rejected or keep a height residual."""
 risk_vi = """Quá lớn: pixel pha ngẫu nhiên khớp tình cờ và việc chọn điểm trở nên dễ dãi (các khớp giả ở Umbra). Quá \
 nhỏ: nhà cao tầng bị loại hoặc giữ phần dư độ cao."""
-typical = "auto in the Sentinel-1 preset (owner, 2026-11-07; StaMPS used 20 m); auto_master for COSMO-SkyMed."
-typical_vi = "auto trong preset Sentinel-1 (chủ dự án, 2026-11-07; StaMPS dùng 20 m); auto_master cho COSMO-SkyMed."
+typical = "auto in the Sentinel-1 (owner, 2026-11-07; StaMPS used 20 m) and COSMO-SkyMed (2026-11-13: 3.2 % more points on Hanoi) presets; auto_master in the ICEYE preset (legacy prep)."
+typical_vi = "auto trong preset Sentinel-1 (chủ dự án, 2026-11-07; StaMPS dùng 20 m) và COSMO-SkyMed (2026-11-13: thêm 3,2 % điểm ở Hà Nội); auto_master trong preset ICEYE (cách làm cũ)."
 related = ["network.max_perp_m", "stack.dem"]
 
 [ps.filter_grid_size]

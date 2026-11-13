@@ -114,7 +114,7 @@ def hoa_max_topo_err(bperp, wavelength: float, slant_range: float, incidence: fl
     the spread of the baselines (a constant added to every B⊥ goes into the constant C), so a master at the edge of
     the baseline distribution (hp_maychai: B⊥ −303..0 m) gave a search four times narrower (20 m vs 89 m) for the
     same data. ``about_master``: the master-relative B⊥ of the legacy CSK/TSX prep (``max_topo_err =
-    "auto_master"``, kept by the CSK / ICEYE presets). ``max_perp``: baselines with |B⊥| >= max_perp left out."""
+    "auto_master"``, kept by the ICEYE preset; CSK moved to "auto" on 2026-11-13). ``max_perp``: baselines with |B⊥| >= max_perp left out."""
     b = np.asarray(bperp, np.float64).ravel()
     b = b[np.isfinite(b)]
     b = np.abs(b if about_master else b - np.median(b))
