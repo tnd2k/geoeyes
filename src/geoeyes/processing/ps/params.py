@@ -59,7 +59,8 @@ DEFAULTS: dict[str, Any] = {
     # (unwrap/patch_cycles.py). Off by default and with legacy_quirks; the Sentinel-1 preset turns it on. Only with
     # >= unwrap_patch_cycles_min_ifg interferograms: on CSK Hanoi (17) the per-PS time model (offset, rate, annual,
     # look angle) overfits and the correction added patch edges (neighbour pairs ~2π apart up on 16 of 17 dates,
-    # 2026-11-13); on hcm_d18 (97) it removed them
+    # 2026-11-13); on hcm_d18 (97) it removed them. "spatial": the patches found by their edges in space
+    # (unwrap/patch_edges.py; docs/en/research/unwrap-patch-edges.md), for short stacks; "both": the two
     "unwrap_patch_cycles": "n", "unwrap_patch_cycles_min_ifg": 40,
     # StaMPS unwrap_patch_phase: "n" (StaMPS default) grids the step-5 phase of the PS (ph_rc) and each PS adds its
     # wrapped residual to its cell; "y" grids the smoother step-4 patch phase and adds ph_rc − patch (the legacy
@@ -130,7 +131,8 @@ def hoa_max_topo_err(bperp, wavelength: float, slant_range: float, incidence: fl
     the spread of the baselines (a constant added to every B⊥ goes into the constant C), so a master at the edge of
     the baseline distribution (hp_maychai: B⊥ −303..0 m) gave a search four times narrower (20 m vs 89 m) for the
     same data. ``about_master``: the master-relative B⊥ of the legacy CSK/TSX prep (``max_topo_err =
-    "auto_master"``, kept by the ICEYE preset; CSK moved to "auto" on 2026-11-13). ``max_perp``: baselines with |B⊥| >= max_perp left out."""
+    "auto_master"``, kept by the ICEYE preset; CSK moved to "auto" on 2026-11-13). ``max_perp``: baselines with
+    |B⊥| >= max_perp left out."""
     b = np.asarray(bperp, np.float64).ravel()
     b = b[np.isfinite(b)]
     b = np.abs(b if about_master else b - np.median(b))
@@ -167,6 +169,14 @@ def _grid_filter_sigma(pm) -> float | None:
     if v == "auto":
         return float(max(int(pm["unwrap_gold_n_win"]) // 8, 2) * 10)
     return float(v)
+
+
+def _patch_mode(pm) -> str:
+    """``unwrap_patch_cycles``: "n" | "y" (time model) | "spatial" (patch edges) | "both"."""
+    v = str(pm["unwrap_patch_cycles"]).strip().lower()
+    if v in ("spatial", "both"):
+        return v
+    return "y" if _yes(v) else "n"
 
 
 def _pair(v) -> tuple[float, float]:
@@ -281,8 +291,9 @@ def engine_params(table: dict[str, Any] | None, *, wavelength: float, rho: float
                      "y" if _yes(pm["unwrap_ps_rate"]) else "n"),
             ps_rate_max_arc=float(pm["unwrap_ps_rate_max_arc"]),
             ps_rate_min_ifg=int(pm["unwrap_ps_rate_min_ifg"]),
-            patch_cycles=_yes(pm["unwrap_patch_cycles"]) and not _yes(pm["legacy_quirks"]),
-            patch_cycles_min_ifg=int(pm["unwrap_patch_cycles_min_ifg"])),
+            patch_cycles=_patch_mode(pm) in ("y", "both") and not _yes(pm["legacy_quirks"]),
+            patch_cycles_min_ifg=int(pm["unwrap_patch_cycles_min_ifg"]),
+            patch_edges=_patch_mode(pm) in ("spatial", "both") and not _yes(pm["legacy_quirks"])),
         scla_deramp=deramp_on, two_pass=_yes(pm["subtr_tropo"]),
         scn_time_win=float(pm["scn_time_win"]), scn_wavelength=float(pm["scn_wavelength"]),
         # the legacy engine (parity) has the StaMPS weighted mean

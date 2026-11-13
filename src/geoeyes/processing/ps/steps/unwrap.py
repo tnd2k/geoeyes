@@ -55,6 +55,9 @@ class UnwrapParams:
     # >= patch_cycles_min_ifg interferograms: the per-PS time model (5 terms) overfits short series
     patch_cycles: bool = False
     patch_cycles_min_ifg: int = 40
+    # whole-cycle patches found by their edges in space (unwrap/patch_edges.py; unwrap_patch_cycles = "spatial"),
+    # on the cell + wrapped-residual phase before the DEM-error and SCLA terms (per-PS, not unwrapping) go back in
+    patch_edges: bool = False
 
 
 @dataclass
@@ -170,6 +173,14 @@ def unwrap(*, ph_patch: np.ndarray, ph_rc: np.ndarray, K: np.ndarray, coh: np.nd
         # PS rate model the residual is small, so a PS faster than its cell no longer loses cycles)
         cell = ph_uw[:, idx].astype(np.float64)
         ph_uw[:, idx] = (cell + np.angle(ph_w[:, idx] * np.exp(-1j * np.nan_to_num(cell)))).astype(np.float32)
+    cycles = None
+    if p.patch_edges and not p.legacy:
+        from geoeyes.processing.ps.unwrap.patch_edges import fix_patch_edges
+        t_yr = np.asarray(day, np.float64)[sec] / 365.25
+        _, k = fix_patch_edges(ph_uw[:, sec], np.asarray(grid.grid_ij, np.int64) - 1, grid.nzix.shape, t_yr)
+        ph_uw[:, sec] += (2 * np.pi * k).astype(np.float32)
+        cycles = np.zeros((n, n_ifg), np.int8)
+        cycles[:, sec] = k
     if restore is not None:
         ph_uw[:, idx] += restore[:, idx].astype(np.float32)
     if scla is not None:
@@ -182,7 +193,6 @@ def unwrap(*, ph_patch: np.ndarray, ph_rc: np.ndarray, K: np.ndarray, coh: np.nd
     elif ps_model is not None:
         ph_uw = ph_uw + ps_model.astype(np.float32)
     ph_uw[:, np.setdiff1d(np.arange(n_ifg), idx)] = 0
-    cycles = None
     if p.patch_cycles and not p.legacy and sec.size < max(p.patch_cycles_min_ifg, 8):
         log.info("patch cycles not used: %d interferograms < %d (unwrap_patch_cycles_min_ifg)", sec.size,
                  max(p.patch_cycles_min_ifg, 8))
@@ -192,8 +202,9 @@ def unwrap(*, ph_patch: np.ndarray, ph_rc: np.ndarray, K: np.ndarray, coh: np.nd
         fixed, k = fix_patch_cycles(ph_uw[:, sec], t_yr, np.asarray(grid.grid_ij, np.int64) - 1, grid.nzix.shape,
                                     bp=bp_ps[:, sec])
         ph_uw[:, sec] = fixed.astype(np.float32)
-        cycles = np.zeros((n, n_ifg), np.int8)
-        cycles[:, sec] = k
+        if cycles is None:
+            cycles = np.zeros((n, n_ifg), np.int8)
+        cycles[:, sec] += k
     if aps_c is not None:
         ph_uw = ph_uw + aps_c
     return Unwrapped(ph_uw=np.delete(ph_uw, master_ix, axis=1), msd=msd, grid=grid, ui=ui, st=st, sp=sp,
