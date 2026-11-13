@@ -1069,8 +1069,8 @@ typical_vi = "auto."
 related = ["ps.unwrap_ps_rate_max_arc", "ps.unwrap_ps_rate_min_ifg"]
 
 [ps.unwrap_patch_cycles]
-help = "After unwrapping, move back regions of one date that sit a whole cycle (k × λ/2: 27.7 mm on Sentinel-1) off the time series of all their points"
-help_vi = "Sau khi giải chập, đưa về đúng các vùng của một ngày lệch nguyên chu kỳ (k × λ/2: 27,7 mm với Sentinel-1) so với chuỗi thời gian của mọi điểm trong vùng"
+help = "After unwrapping, move back regions of one date that sit a whole cycle (k × λ/2: 27.7 mm on Sentinel-1) off: y = off the time series of all their points (long stacks); spatial = found by their edges, where neighbouring cells differ by a whole cycle on that date only (short stacks); both"
+help_vi = "Sau khi giải chập, đưa về đúng các vùng của một ngày lệch nguyên chu kỳ (k × λ/2: 27,7 mm với Sentinel-1): y = lệch so với chuỗi thời gian của mọi điểm trong vùng (stack dài); spatial = tìm theo mép, nơi các ô kề nhau chênh nguyên chu kỳ chỉ ở ngày đó (stack ngắn); both = cả hai"
 use = "Removes the oval patches a whole cycle off on single dates (HCMC: up to half the scene on one date); the series lose most of their outliers."
 use_vi = "Gỡ các mảng hình bầu dục lệch nguyên chu kỳ ở từng ngày (TP.HCM: tới nửa khung ảnh ở một ngày); chuỗi thời gian mất phần lớn điểm ngoại lai."
 risk = "Needs a long series: the time model of every point (offset, rate, annual, look angle) overfits short ones and then adds patch edges instead of removing them (CSK Hanoi, 17 interferograms, 2026-11-13); below unwrap_patch_cycles_min_ifg it is skipped. A point off alone is left alone, and a lasting offset is not a patch."

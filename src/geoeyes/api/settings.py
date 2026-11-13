@@ -116,6 +116,7 @@ PS_WORDS = {"max_topo_err": {"auto", "auto_master"}, "unwrap_time_win": {"auto"}
             "unwrap_grid_filter_sigma": {"auto", "cells"}, "ref_radius": {"inf"}}
 # [ps] keys with a fixed set of values (the form offers all of them, not only y / n)
 PS_OPTIONS = {"scla_deramp": ["n", "y", "auto"], "unwrap_ps_rate": ["auto", "y", "n"],
+              "unwrap_patch_cycles": ["n", "y", "spatial", "both"],
               "unwrap_grid_filter": ["gaussian", "goldstein", "none"], "select_method": ["PERCENT", "DENSITY"],
               "scn_time_fit": ["linear", "mean"], "select_nr_scaling": ["low_coherence", "population"],
               "filter_weighting": ["P-square", "SNR"]}
