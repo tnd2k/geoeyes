@@ -23,9 +23,11 @@ ds_coherence_min = 0.7
 # unwrap_grid_filter = "goldstein") made the phase-linked Hanoi stack worse (2026-10-23 ablation: fit RMSE
 # 4.12 -> 4.81 mm with the ambiguity score, velocity scatter of PS 60-150 m apart 1.51 -> 1.67 mm/yr with
 # Goldstein, no change with the population scaling); they remain available per project.
-# operating settings of the legacy CSK projects (in.json); max_topo_err as the legacy CSK prep:
-# median height of ambiguity / 4 with the master-relative B⊥ ("auto" takes B⊥ about the stack median)
-max_topo_err = "auto_master"
+# operating settings of the legacy CSK projects (in.json). max_topo_err: median height of ambiguity / 4 with B⊥
+# about the stack median ("auto"; owner, 2026-11-13). The legacy prep's master-relative B⊥ ("auto_master") gave a
+# narrower search on Hanoi (2.79 m vs 3.71 m): "auto" kept 3.2 % more points, median temporal coherence 0.551 -> 0.564,
+# fit RMSE unchanged (3.75 -> 3.78 mm), golden AOI csk_hanoi_pipeline (its frozen config keeps "auto_master")
+max_topo_err = "auto"
 select_method = "PERCENT"
 percent_rand = 92
 density_rand = 20
