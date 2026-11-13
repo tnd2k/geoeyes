@@ -1,6 +1,9 @@
 # Unwrapping errors on short stacks — whole-cycle patches found by their edges: design and work plan
 
-> Plan, 2026-11-13. Steps P0–P4, each ending with the owner's review. Not started.
+> Plan, 2026-11-13. Steps P0–P4, each ending with the owner's review. **P0 done 2026-11-13**
+> ([`unwrap-patch-edges/p0_metric.md`](unwrap-patch-edges/p0_metric.md)): metric M1 = excess of calm neighbour
+> pairs in the jump band [1.5π, 2.5π] over a log-linear floor; CSK Hanoi +72 per 10,000 (time-model correction:
+> +80, worse), ql6 asc +134. P-A1 / P-A3 restated there in these units.
 
 ## 1. Why
 
