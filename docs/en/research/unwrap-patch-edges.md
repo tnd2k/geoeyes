@@ -4,6 +4,10 @@
 > ([`unwrap-patch-edges/p0_metric.md`](unwrap-patch-edges/p0_metric.md)): metric M1 = excess of calm neighbour
 > pairs in the jump band [1.5π, 2.5π] over a log-linear floor; CSK Hanoi +72 per 10,000 (time-model correction:
 > +80, worse), ql6 asc +134. P-A1 / P-A3 restated there in these units.
+> **P1–P3 done 2026-11-14** ([`unwrap-patch-edges/p3_results.md`](unwrap-patch-edges/p3_results.md)): the spatial
+> fix alone fails P-A1 (−8 %); the errors are PS-group cycle flips from the 80 m grid prefilter, not large patches;
+> with a second metric in time (M4), σ 40 m + spatial fix is the only variant better in space, time and fit (M1
+> −39 %, M4 −26 %, fit RMSE 3.78 → 3.71 mm). P4 awaits the owner.
 
 ## 1. Why
 

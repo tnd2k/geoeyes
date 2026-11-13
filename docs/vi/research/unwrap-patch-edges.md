@@ -4,6 +4,10 @@
 > ([`unwrap-patch-edges/p0_metric.md`](unwrap-patch-edges/p0_metric.md)): thước đo M1 = phần vượt của các cặp kề yên
 > trong dải nhảy [1,5π, 2,5π] so với mức nền log-tuyến tính; CSK Hà Nội +72 trên 10.000 (sửa theo mô hình thời gian:
 > +80, xấu hơn), ql6 asc +134. P-A1 / P-A3 phát biểu lại ở đó theo đơn vị này.
+> **P1–P3 xong 2026-11-14** ([`unwrap-patch-edges/p3_results.md`](unwrap-patch-edges/p3_results.md)): phép sửa theo
+> mép một mình không đạt P-A1 (−8 %); lỗi là các nhóm PS lật chu kỳ do bộ lọc lưới 80 m, không phải mảng lớn; với thước
+> đo thứ hai theo thời gian (M4), σ 40 m + sửa theo mép là biến thể duy nhất tốt hơn cả về không gian, thời gian và độ
+> khớp (M1 −39 %, M4 −26 %, fit RMSE 3,78 → 3,71 mm). P4 chờ chủ dự án.
 
 ## 1. Vì sao
 
