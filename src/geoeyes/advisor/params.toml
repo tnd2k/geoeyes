@@ -1073,11 +1073,22 @@ help = "After unwrapping, move back regions of one date that sit a whole cycle (
 help_vi = "Sau khi giải chập, đưa về đúng các vùng của một ngày lệch nguyên chu kỳ (k × λ/2: 27,7 mm với Sentinel-1) so với chuỗi thời gian của mọi điểm trong vùng"
 use = "Removes the oval patches a whole cycle off on single dates (HCMC: up to half the scene on one date); the series lose most of their outliers."
 use_vi = "Gỡ các mảng hình bầu dục lệch nguyên chu kỳ ở từng ngày (TP.HCM: tới nửa khung ảnh ở một ngày); chuỗi thời gian mất phần lớn điểm ngoại lai."
-risk = "Needs a series long enough for a smooth model of every point (>= 8 dates); a point off alone is left alone, and a lasting offset is not a patch."
-risk_vi = "Cần chuỗi đủ dài để mỗi điểm có mô hình trơn (≥ 8 ngày); điểm lệch một mình được giữ nguyên, và lệch kéo dài không phải là mảng."
-typical = "y for Sentinel-1 (preset)."
-typical_vi = "y với Sentinel-1 (preset)."
-related = ["ps.unwrap_ps_rate", "ps.unwrap_grid_size"]
+risk = "Needs a long series: the time model of every point (offset, rate, annual, look angle) overfits short ones and then adds patch edges instead of removing them (CSK Hanoi, 17 interferograms, 2026-11-13); below unwrap_patch_cycles_min_ifg it is skipped. A point off alone is left alone, and a lasting offset is not a patch."
+risk_vi = "Cần chuỗi dài: mô hình thời gian của mỗi điểm (offset, tốc độ, dao động năm, góc nhìn) khớp quá mức với chuỗi ngắn và khi đó thêm mép mảng thay vì gỡ (CSK Hà Nội, 17 giao thoa đồ, 2026-11-13); dưới unwrap_patch_cycles_min_ifg thì bỏ qua. Điểm lệch một mình được giữ nguyên, và lệch kéo dài không phải là mảng."
+typical = "y for Sentinel-1 (preset); not for short stripmap stacks (CSK)."
+typical_vi = "y với Sentinel-1 (preset); không dùng cho stack stripmap ngắn (CSK)."
+related = ["ps.unwrap_ps_rate", "ps.unwrap_grid_size", "ps.unwrap_patch_cycles_min_ifg"]
+
+[ps.unwrap_patch_cycles_min_ifg]
+help = "Fewest interferograms for unwrap_patch_cycles to run"
+help_vi = "Số giao thoa đồ tối thiểu để unwrap_patch_cycles được chạy"
+use = "The series length from which the time model of every point is trusted to tell a patch from noise."
+use_vi = "Độ dài chuỗi từ đó mô hình thời gian của mỗi điểm đủ tin cậy để phân biệt mảng với nhiễu."
+risk = "Too low: on short stacks the correction adds whole-cycle patch edges (CSK Hanoi, 17 interferograms)."
+risk_vi = "Quá thấp: với stack ngắn việc sửa lại thêm mép mảng nguyên chu kỳ (CSK Hà Nội, 17 giao thoa đồ)."
+typical = "40 (as unwrap_ps_rate_min_ifg)."
+typical_vi = "40 (như unwrap_ps_rate_min_ifg)."
+related = ["ps.unwrap_patch_cycles"]
 
 [ps.unwrap_ps_rate_max_arc]
 help = "Longest arc (m) between two points of that network"

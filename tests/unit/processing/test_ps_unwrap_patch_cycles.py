@@ -58,3 +58,20 @@ def test_fast_trend_without_patches_untouched():
     ph = rate[:, None] * t[None, :] + rng.normal(0, 0.6, (xy.shape[0], t.size))
     _, k = fix_patch_cycles(ph, t, ij, shape)
     assert np.mean(k != 0) < 1e-3
+
+
+def test_patch_cycles_gated_by_the_number_of_interferograms():
+    from geoeyes.processing.ps.params import engine_params
+    u = engine_params({"unwrap_patch_cycles": "y"}, wavelength=0.0312, rho=7e5).unwrap
+    assert u.patch_cycles and u.patch_cycles_min_ifg == 40          # CSK Hanoi (17 interferograms): skipped
+    u = engine_params({"unwrap_patch_cycles": "y", "unwrap_patch_cycles_min_ifg": 12}, wavelength=0.0312,
+                      rho=7e5).unwrap
+    assert u.patch_cycles_min_ifg == 12
+
+
+def test_new_default_left_out_of_the_fingerprint_until_changed():
+    from geoeyes.processing.ps.params import DEFAULTS, fingerprint_table
+    assert "unwrap_patch_cycles_min_ifg" in DEFAULTS
+    assert "unwrap_patch_cycles_min_ifg" not in fingerprint_table({"unwrap_patch_cycles": "y"})
+    assert fingerprint_table({"unwrap_patch_cycles_min_ifg": 20})["unwrap_patch_cycles_min_ifg"] == 20
+    assert {k: v for k, v in DEFAULTS.items() if k != "unwrap_patch_cycles_min_ifg"} == fingerprint_table({})

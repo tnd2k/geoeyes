@@ -148,7 +148,7 @@ class PointEngine(Phase):
         return sha256_params({"stack": bs.target(ctx)["stack_id"], **self._settings(ctx)})
 
     def _settings(self, ctx) -> dict:
-        from geoeyes.processing.ps.params import DEFAULTS
+        from geoeyes.processing.ps.params import fingerprint_table
         from geoeyes.processing.ps.runner import ENGINE, UNCHANGED_WITHOUT_WEATHER
         from geoeyes.processing.ps_lite.runner import ENGINE as LITE_VERSION
         c = ctx.cfg
@@ -164,7 +164,7 @@ class PointEngine(Phase):
                     "phase_linking": c.phase_linking.model_dump(mode="json") if c.phase_linking.enabled else None}
         return {"engine": engine, "version": LITE_VERSION if engine == "ps_lite" else PS_VERSION,
                 # [ps] (with its defaults) only for the ps engine: a [ps] default change does not re-run ps_lite
-                "ps": {**DEFAULTS, **c.ps} if engine == "ps" else None,
+                "ps": fingerprint_table(c.ps) if engine == "ps" else None,
                 "ps_lite": c.ps_lite.model_dump(mode="json"),
                 "selection": c.selection.model_dump(mode="json"),
                 "atmosphere": c.atmosphere.model_dump(mode="json"),
