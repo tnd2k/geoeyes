@@ -72,6 +72,25 @@ def test_detrend_aps_keeps_master_zero_and_removes_rate():
     assert np.allclose(slope, 0.0, atol=1e-9)
 
 
+def test_small_real_benefit_under_turbulence_stays_on():
+    """QL6-like: relief, a weak stratified part under strong turbulence -> median benefit of a few 0.1 %: on."""
+    rng, h, t, bp, noise = _scene(relief=800.0, m=60)
+    k = rng.normal(0, 1.5e-3, t.size)
+    turb = rng.normal(0, 3.0, (h.size, t.size))              # 3 rad of turbulence per PS and date
+    ph = h[:, None] * k[None, :] + turb
+    d = aa.decide(h, ph, _linear_aps(ph, h), t, bp, WL)
+    assert 0 < d.benefit_median < 0.05 and d.action == "on", d.reason
+
+
+def test_tropo_mode():
+    import pytest
+
+    from geoeyes.processing.ps.params import tropo_mode
+    assert [tropo_mode(v) for v in ("auto", "y", "yes", "n", "off")] == ["auto", "y", "y", "n", "n"]
+    with pytest.raises(ValueError):
+        tropo_mode("maybe")
+
+
 def test_summary_is_plain():
     rng, h, t, bp, noise = _scene(relief=12.0, n=500, m=12)
     ph = noise

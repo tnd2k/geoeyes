@@ -219,10 +219,30 @@ def describe(cfg, ps_manifest, params: dict, stack_attrs: dict) -> dict[str, Any
                            ("hersbach2020", "jolivet2011") if method == "era5" else ("yu2018",)))
         table.append(("Atmosphere", f"{method} ({select}, {n_weather} interferograms)"))
     elif not lite:
-        steps.append(_step("Atmospheric correction",
-                           "A linear, topography-correlated tropospheric phase was estimated per interferogram and "
-                           "removed.", ("bekaert2015",)))
-        table.append(("Atmosphere", "linear (phase–elevation)"))
+        tro = dict((params.get("resolved") or {}).get("subtr_tropo") or {})
+        mode = str(effective_ps(params).get("subtr_tropo", "y")).strip().lower()
+        if tro and tro.get("value") == "n":
+            steps.append(_step("Atmospheric correction",
+                               "No topography-correlated tropospheric phase was removed: the automatic check decided "
+                               f"against it ({tro.get('reason', '')}). Residual atmosphere is reduced by the "
+                               "spatio-temporal filter only.", ("bekaert2015",)))
+            table.append(("Atmosphere", "none (auto)"))
+        elif mode in ("n", "no", "0", "false", "off", "none"):
+            steps.append(_step("Atmospheric correction",
+                               "No topography-correlated tropospheric phase was removed (flat area: the fit would take "
+                               "height-correlated motion); residual atmosphere is reduced by the spatio-temporal "
+                               "filter only.", ("bekaert2015",)))
+            table.append(("Atmosphere", "none"))
+        else:
+            detr = "detrended" in str(tro.get("value", ""))
+            steps.append(_step("Atmospheric correction",
+                               "A linear, topography-correlated tropospheric phase was estimated per interferogram and "
+                               "removed" + (" after its linear trend in time was taken out per point, so that it "
+                                            "cleans the time series without changing the velocity" if detr else "")
+                               + (f" (automatic check: {tro.get('reason', '')})" if tro else "") + ".",
+                               ("bekaert2015",)))
+            table.append(("Atmosphere", "linear (phase–elevation)" + (", detrended" if detr else "")
+                          + (" (auto)" if tro else "")))
     ref = ps_manifest.metrics.get("reference")
     if isinstance(ref, dict):
         how = "given" if ref.get("given") else "automatic"

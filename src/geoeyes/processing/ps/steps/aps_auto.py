@@ -13,7 +13,9 @@ Three checks on the pass-1 result:
    spread and correlation alone call a correct removal a leak).
 3. **benefit** - residual phase = phase - (c + v·t + K·B⊥) per PS, with and without the APS; per interferogram the
    variance reduction. The trend is removed first, so leakage cannot pass for benefit. Helps when the median
-   reduction exceeds ``benefit_min``.
+   reduction exceeds ``benefit_min`` (0) and fewer than ``worse_max`` (1/3) of the interferograms get worse: a guard
+   against harm only, since in relief a turbulent atmosphere hides a small but real stratified part (QL6 asc 128:
+   median +0.5 %, worse in 17 %; the plan's 5 % would drop a correct APS; owner agreed 2026-11-14).
 
 Decision (§3.4): low relief -> off; no benefit -> off; benefit without leak -> on; benefit with leak -> on with the
 APS detrended per PS (``detrend_aps``: its linear trend removed, so it cleans the series and leaves the rate).
@@ -26,7 +28,7 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-APS_AUTO_VERSION = 1                 # bump when the rule changes (part of the step-7 checkpoint key once wired)
+APS_AUTO_VERSION = 2                # bump when the rule changes (part of the step-7 checkpoint key once wired)
 
 
 @dataclass(frozen=True)
@@ -35,7 +37,9 @@ class ApsAutoParams:
     leak_spread: float = 1.0         # check 2: v_aps p5-p95 (mm/yr) ...
     leak_corr: float = 0.1           # ... and |corr(v_aps, v_def)| above these ...
     leak_alpha: float = 0.01         # ... and a trend share significant at this level (F-test) -> leaks
-    benefit_min: float = 0.05        # check 3: median per-ifg variance reduction above this -> helps
+    benefit_min: float = 0.0         # check 3: median per-ifg variance reduction above this ...
+    worse_max: float = 1.0 / 3.0     # ... and fewer ifgs made worse than this share -> helps (a harm guard: in relief
+                                     # a turbulent atmosphere hides a small real stratified part, QL6 +0.5 %, §5.6)
     n_sub: int = 200_000             # PS used for checks 2-3
     seed: int = 0
 
@@ -142,6 +146,9 @@ def decide(terrain_height: np.ndarray, ph: np.ndarray, aps: np.ndarray, t_years:
     prm = prm or ApsAutoParams()
     relief = terrain_relief(terrain_height)
     ph, aps, bperp = (np.asarray(a, np.float64) for a in (ph, aps, bperp))
+    t_years = np.asarray(t_years, np.float64)
+    cols = (np.isfinite(ph).mean(axis=0) > 0.5) & (np.isfinite(aps).mean(axis=0) > 0.5)   # dropped ifgs: NaN columns
+    ph, aps, bperp, t_years = ph[:, cols], aps[:, cols], bperp[:, cols], t_years[cols]
     ok = np.all(np.isfinite(ph), axis=1) & np.all(np.isfinite(aps), axis=1) & np.all(np.isfinite(bperp), axis=1)
     rows = np.flatnonzero(ok)[_subsample(int(ok.sum()), prm)]
     p, a, b = ph[rows], aps[rows], bperp[rows]
@@ -150,12 +157,13 @@ def decide(terrain_height: np.ndarray, ph: np.ndarray, aps: np.ndarray, t_years:
     leaks = (p95 - p5) > prm.leak_spread and abs(corr) > prm.leak_corr and share > share_crit
     red = benefit(p, a, t_years, b)
     med = float(np.median(red)) if red.size else 0.0
-    helps = med > prm.benefit_min
+    worse = float(np.mean(red < 0)) if red.size else 1.0
+    helps = med > prm.benefit_min and worse < prm.worse_max
     if relief < prm.relief_min_m:
         action, why = "off", f"relief {relief:.0f} m < {prm.relief_min_m:.0f} m: no height range to fit a·h on"
     elif not helps:
-        action, why = "off", f"the APS lowers the residual phase by {med * 100:.1f} % (median) <= " \
-                             f"{prm.benefit_min * 100:.0f} %"
+        action, why = "off", f"the APS does not lower the residual phase (median {med * 100:+.1f} %, worse in " \
+                             f"{worse * 100:.0f} % of the interferograms)"
     elif leaks:
         action, why = "detrend", f"the APS helps ({med * 100:.1f} %) but its rate leaks (spread {p95 - p5:.1f} " \
                                  f"mm/yr, corr {corr:+.2f} with the motion): APS detrended per PS"

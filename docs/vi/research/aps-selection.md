@@ -1,8 +1,9 @@
 # Chọn có trừ pha khí quyển (APS) hay không
 
-Trạng thái (14/11/2026): **A1 xong** (`processing/ps/steps/aps_auto.py`, test `tests/unit/ps/test_aps_auto.py`;
-kiểm tra 2 thêm phép thử ý nghĩa thống kê, §3.2); A0 trên sáu trường hợp (§5.1–5.5); chờ chủ dự án duyệt ngưỡng
-kiểm tra 3 (§5.6) trước A3. A2 chưa bắt đầu. Yêu cầu của chủ dự án: "một cách tự động để quyết định có trừ APS hay không". Tài liệu liên quan:
+Trạng thái (14/11/2026): **A1 và A3 xong** (`processing/ps/steps/aps_auto.py`, `subtr_tropo = "auto"` nối vào
+`params.py` / `runner.py`, `resolved`, báo cáo; kiểm tra 2 thêm phép thử ý nghĩa, §3.2; ngưỡng kiểm tra 3 đổi theo đề
+xuất §5.6, chủ dự án đồng ý); lần chạy A3 trên Mexico được chủ dự án chấp nhận (§5.7). Còn lại: A4 (mặc định theo
+preset), A2. Yêu cầu của chủ dự án: "một cách tự động để quyết định có trừ APS hay không". Tài liệu liên quan:
 [ramp-selection.md](ramp-selection.md) (cùng ý tưởng cho ramp), memory `hcm-d18-sarproz`.
 
 ## Mục lục
@@ -205,7 +206,22 @@ lệch chuẩn 0,2–3,4 mm) chỉ giảm phương sai vài % là cùng. Ở đ�
 Đề xuất: khi địa hình đủ, kiểm tra 3 chỉ để chặn trường hợp có hại: **có giúp = mức giảm trung vị > 0 và tệ hơn ở
 dưới 1/3 số giao thoa đồ**. Ở vùng núi, nhiễu loạn khí quyển che mất phần phân tầng nhỏ nhưng có thật, và một APS
 đúng, không rò rỉ thì không tốn gì. Mọi trường hợp phẳng đều do kiểm tra 1 quyết định dù chọn ngưỡng nào. Còn thiếu:
-một vùng núi nơi APS thực sự quan trọng (khí hậu khô, Tenerife / Choshui), và một tham chiếu (GNSS) cho QL6.
+một vùng núi nơi APS thực sự quan trọng (khí hậu khô, Tenerife / Choshui), và một tham chiếu (GNSS) cho QL6. **Chủ dự
+án đồng ý (14/11/2026); đã đưa vào code.**
+
+### 5.7 A3 — `subtr_tropo = "auto"` trên `mexico_mmx1_srtm` (bước 1–6 từ checkpoint)
+
+Quyết định ghi trong log: "APS not removed (relief 7 m < 100 m)"; bỏ lượt 2, vận tốc không trừ APS.
+
+| | v1 (`"y"`) | v2 (`"auto"` → tắt) |
+|---|---|---|
+| Vận tốc v2 so với v-do của v1 | — | r 0,992, RMS 4,6 mm/năm (một lượt giải chập thay vì hai) |
+| Vận tốc v2 so với v-dao của v1 | — | r 0,930, RMS 13,7 mm/năm |
+| MMX1: vận tốc InSAR (tương đối) / độ lệch so với GNSS | −26,7 / −228,7 mm/năm | −16,6 / −238,8 mm/năm |
+| MMX1: RMSE chuỗi quanh xu hướng so với GNSS | 3,23 mm | 4,91 mm |
+
+APS tuyến tính làm sạch chuỗi theo ngày tại MMX1 một chút (một trạm, 15 ngày), nhưng làm lệch vận tốc ±20–40 mm/năm
+trên toàn cảnh. Quyết định của chủ dự án: v2 tốt hơn; chấp nhận rủi ro chuỗi khớp kém hơn tại một trạm.
 
 ## 6. Hạn chế
 

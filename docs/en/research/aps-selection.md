@@ -1,8 +1,8 @@
 # Choosing whether to remove the atmospheric phase screen
 
-Status (2026-11-14): **A1 done** (`processing/ps/steps/aps_auto.py`, tests `tests/unit/ps/test_aps_auto.py`; check 2
-gained a significance test, §3.2); A0 on six cases (§5.1–5.5); open for owner review: the check-3 threshold (§5.6)
-before A3. A2 not started.
+Status (2026-11-14): **A1 and A3 done** (`processing/ps/steps/aps_auto.py`, `subtr_tropo = "auto"` wired in
+`params.py` / `runner.py`, `resolved`, report; check 2 gained a significance test, §3.2; check-3 threshold changed
+as proposed in §5.6, owner agreed); A3 run on Mexico accepted by the owner (§5.7). Open: A4 (default per preset), A2.
 Owner's request: "an automatic way to decide whether to subtract the APS or not". Companion notes:
 [ramp-selection.md](ramp-selection.md) (the same idea for the ramp), memory `hcm-d18-sarproz`.
 
@@ -208,7 +208,23 @@ variance by a few % at most. The APS is right and harmless here; check 3 at 5 % 
 Proposed: with enough relief, check 3 only guards against harm: **helps = median reduction > 0 and worse in < 1/3 of
 the ifgs**. In relief, a turbulent atmosphere hides a small but real stratified part, and a correct, non-leaking APS
 costs nothing. Every flat case is decided by check 1 either way. Still missing: a mountain case where the APS does
-matter (a dry climate, Tenerife / Choshui), and a reference (GNSS) for QL6.
+matter (a dry climate, Tenerife / Choshui), and a reference (GNSS) for QL6. **Owner agreed (2026-11-14); in the
+code.**
+
+### 5.7 A3 — `subtr_tropo = "auto"` on `mexico_mmx1_srtm` (steps 1–6 from the checkpoints)
+
+Decision logged: "APS not removed (relief 7 m < 100 m)"; pass 2 skipped, velocity without APS.
+
+| | v1 (`"y"`) | v2 (`"auto"` → off) |
+|---|---|---|
+| v2 velocity vs v1 v-do | — | r 0.992, RMS 4.6 mm/yr (one unwrapping pass instead of two) |
+| v2 velocity vs v1 v-dao | — | r 0.930, RMS 13.7 mm/yr |
+| MMX1: InSAR rate (relative) / GNSS offset | −26.7 / −228.7 mm/yr | −16.6 / −238.8 mm/yr |
+| MMX1: series RMSE about the trend vs GNSS | 3.23 mm | 4.91 mm |
+
+The linear APS cleaned the per-date series at MMX1 a little (one station, 15 epochs), but it moved the velocities by
+±20–40 mm/yr across the scene. Owner's decision: v2 is better; the worse series fit at one station is an accepted
+risk.
 
 ## 6. Limitations
 
