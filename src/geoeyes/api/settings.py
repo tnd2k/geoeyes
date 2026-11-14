@@ -93,8 +93,8 @@ PS_GROUPS: list[tuple[str, str, list[str]]] = [
       "unwrap_grid_filter_sigma", "unwrap_grid_filter_unit", "unwrap_gold_n_win", "unwrap_gold_alpha",
       "unwrap_gold_coh_floor", "unwrap_time_win", "unwrap_la_error_flag", "unwrap_edge_velocity",
       "unwrap_max_edge_velocity", "unwrap_model_cycles", "unwrap_ps_rate", "unwrap_ps_rate_max_arc",
-      "unwrap_ps_rate_min_ifg", "unwrap_patch_cycles_min_ifg", "unwrap_irls_iter", "unwrap_irls_target_rms", "unwrap_irls_epsilon",
-      "unwrap_align_constant"]),
+      "unwrap_ps_rate_min_ifg", "unwrap_patch_cycles_min_ifg", "unwrap_irls_iter", "unwrap_irls_target_rms",
+      "unwrap_irls_epsilon", "unwrap_align_constant"]),
     ("ps-scla", "4 · PS step 7 · DEM error, orbit ramps and atmosphere",
      ["subtr_tropo", "scla_deramp", "ramp_auto_allow_planar"]),
     ("ps-scn", "4 · PS step 8 · spatially correlated noise (SCN)", ["scn_time_win", "scn_wavelength", "scn_time_fit"]),
@@ -106,7 +106,8 @@ ORDER = ["project", "aoi", "acquire", "network", "stack", "phase_linking", "sele
          "@ps-weed", "@ps-ref", "@ps-unwrap", "@ps-scla", "atmosphere", "@ps-scn", "@ps-misc", "sbas", "export",
          "report"]
 SUGGESTIONS = {("atmosphere", "method"): ["none", "era5", "cerra", "gacos"],
-               ("stack", "dem"): ["srtm-1", "copernicus-30"], ("network", "reference"): ["auto"],
+               ("stack", "dem"): ["srtm-1", "copernicus-30", "gem-15-dsm", "gem-15-dtm"],
+               ("network", "reference"): ["auto"],
                ("ps", "max_topo_err"): ["auto", "auto_master"], ("ps", "unwrap_time_win"): ["auto"],
                ("ps", "unwrap_grid_filter_sigma"): ["auto", "cells"], ("ps", "ref_radius"): ["inf"]}
 # fields of a bool-or-word type: offered as text options, written back as true / false / the word

@@ -142,8 +142,8 @@ typical_vi = "0 cho PSI. SBAS: 0 với sbas.n_nearest = 3, hoặc 36-96 ngày tr
 related = ["sbas.n_nearest"]
 
 [stack.dem]
-help = "srtm-1 or copernicus-30 (downloaded when missing), a folder of .hgt or a GeoTIFF"
-help_vi = "srtm-1 hoặc copernicus-30 (tự tải khi chưa có), một thư mục .hgt hoặc một GeoTIFF"
+help = "srtm-1 or copernicus-30 (downloaded when missing), gem-15-dsm / gem-15-dtm (Google 15 m, over the area inside GLO-30), a folder of .hgt or a GeoTIFF"
+help_vi = "srtm-1 hoặc copernicus-30 (tự tải khi chưa có), gem-15-dsm / gem-15-dtm (Google 15 m, trên vùng xử lý, lồng trong GLO-30), một thư mục .hgt hoặc một GeoTIFF"
 use = """The terrain model removed from the phase and used to geocode. Copernicus 30 is newer (2011-2015) and \
 better in steep terrain; SRTM (2000) is the StaMPS habit. A lidar DSM can be given as a GeoTIFF."""
 use_vi = """Mô hình địa hình được trừ khỏi pha và dùng để geocode. Copernicus 30 mới hơn (2011-2015) và tốt hơn ở \

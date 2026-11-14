@@ -148,7 +148,8 @@ class StackSection(_Section):
     engine: Literal["snap", "native"] = "native"          # snap: legacy configs only, not available (blocked)
     geometry: Literal["radar", "map"] | None = None       # None = sensor default (TSX: map; ADR-005)
     dem: str = "srtm-1"         # srtm-1 | copernicus-30 (both downloaded when missing) | lidar-3dep (USGS lidar DSM
-                                # over the AOI, US only) | folder of .hgt | GeoTIFF
+                                # over the AOI, US only) | gem-15-dsm / gem-15-dtm (Google 15 m over the AOI, inside
+                                # GLO-30) | folder of .hgt | GeoTIFF
     esd: bool = True
     multilook: tuple[int, int] = (1, 1)
     merge_subswaths: bool = False

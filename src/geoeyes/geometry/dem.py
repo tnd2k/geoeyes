@@ -6,6 +6,9 @@ Sources:
     the ESA mirror SNAP uses;
   * Copernicus GLO-30 (``copernicus-30``, EGM2008), tiles downloaded from AWS open data into the workspace
     cache — also covers latitudes above 60 deg where SRTM has no data;
+  * Google GEM-15 (``gem-15-dsm`` / ``gem-15-dtm``, 15 m from sub-metre optical stereo, EGM96, CC-BY; public
+    COGs in UTM zones, read by range requests and copied onto a 0.5" lat/lon grid over the area of interest; water
+    and other voids filled from GLO-30);
   * any single-band GeoTIFF in EPSG:4326 (pass ``datum``).
 
 Orthometric heights become ellipsoidal with the EGM96 15' grid shipped with SNAP
@@ -294,6 +297,111 @@ def load_aw3d30(south: float, north: float, west: float, east: float, cache: Pat
                "EGM96", "JAXA AW3D30")
 
 
+GEM15_URL = "https://storage.googleapis.com/climate-and-sustainability/gem-15/"
+GEM15_STEP = 0.5 / 3600                  # 0.5 arcsec grid of the lat/lon copy (~15 m)
+GEM15_PAD = 0.02                         # margin of fine heights around the area of interest (deg, ~2 km)
+
+
+def _gem15_group(lat: int, lon: int) -> str:
+    """STAC group catalog of a 1-degree cell: 10 deg of latitude x 100 deg of longitude, ``p``/``m`` for the sign
+    (``p20_p100`` holds w105s21: lon 105..106 E, lat 21..22 N)."""
+    la, lo = int(np.floor(lat / 10.0)) * 10, int(np.floor(lon / 100.0)) * 100
+    return f"{'p' if la >= 0 else 'm'}{abs(la)}_{'p' if lo >= 0 else 'm'}{abs(lo)}"
+
+
+def _gem15_items(group: str, cache: Path) -> list[dict]:
+    """The items of a group catalog ({id, bbox, dsm, dtm}), read once and kept in ``cache``."""
+    import json
+    import urllib.request
+    index = cache / f"index_{group}.json"
+    if index.exists():
+        return json.loads(index.read_text(encoding="utf-8"))
+    base = f"{GEM15_URL}stac/gem-15/{group}/"
+    with urllib.request.urlopen(base + "catalog.json", timeout=60) as r:
+        cat = json.load(r)
+    items = []
+    for link in cat.get("links", []):
+        if link.get("rel") != "item":
+            continue
+        href = link["href"] if link["href"].startswith("http") else base + link["href"].lstrip("./")
+        with urllib.request.urlopen(href, timeout=60) as r:
+            it = json.load(r)
+        items.append({"id": it["id"], "bbox": it["bbox"], "dsm": it["assets"]["dsm"]["href"],
+                      "dtm": it["assets"]["dtm"]["href"]})
+    cache.mkdir(parents=True, exist_ok=True)
+    index.write_text(json.dumps(items), encoding="utf-8")
+    return items
+
+
+def _gem15_window(url: str, south: float, north: float, west: float, east: float) -> np.ndarray:
+    """One layer of a GEM-15 COG (UTM, 15 m) over the box, reprojected onto the 0.5" lat/lon grid of the box
+    (row 0 = north, NaN voids), read through range requests."""
+    import rasterio
+    from rasterio.warp import Resampling, reproject, transform_bounds
+    from rasterio.windows import from_bounds
+    H, W = int(round((north - south) / GEM15_STEP)), int(round((east - west) / GEM15_STEP))
+    out = np.full((H, W), np.nan, np.float32)
+    env = rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif")
+    with env, rasterio.open(f"/vsicurl/{url}") as src:
+        x0, y0, x1, y1 = transform_bounds("EPSG:4326", src.crs, west, south, east, north)
+        win = from_bounds(x0, y0, x1, y1, src.transform).round_offsets().round_lengths()
+        win = win.intersection(rasterio.windows.Window(0, 0, src.width, src.height))
+        if win.width <= 0 or win.height <= 0:
+            return out
+        data = src.read(1, window=win)
+        reproject(data, out, src_transform=src.window_transform(win), src_crs=src.crs,
+                  dst_transform=rasterio.Affine(GEM15_STEP, 0, west, 0, -GEM15_STEP, north), dst_crs="EPSG:4326",
+                  src_nodata=np.nan, dst_nodata=np.nan, resampling=Resampling.bilinear)
+    return out
+
+
+def load_gem15(south: float, north: float, west: float, east: float, cache: Path, layer: str = "dsm",
+               focus: tuple[float, float, float, float] | None = None) -> Dem:
+    """Google GEM-15 (15 m, EGM96; ``layer`` ``dsm`` or ``dtm``) over ``focus`` (south, north, west, east; default
+    the box) plus a margin, as a 0.5" lat/lon grid read from the public COGs (one window per 1-degree cell, kept in
+    ``cache`` as a GeoTIFF of the box), inside Copernicus GLO-30 over the whole box: GEM-15 masks water (plus a
+    9 m buffer), snow and low-texture ground as voids, which the GLO-30 heights fill. EGM96 and EGM2008 differ by
+    well under a metre, so the composite keeps one datum."""
+    import rasterio
+    if layer not in ("dsm", "dtm"):
+        raise DataError(f"GEM-15 layer {layer!r}: dsm | dtm")
+    cache = Path(cache)
+    fs, fn, fw, fe = focus or (south, north, west, east)
+    s, n, w, e = fs - GEM15_PAD, fn + GEM15_PAD, fw - GEM15_PAD, fe + GEM15_PAD
+    tif = cache / "gem-15" / f"gem15_{layer}_{s:.4f}_{n:.4f}_{w:.4f}_{e:.4f}.tif"
+    if not tif.exists():
+        H, W = int(round((n - s) / GEM15_STEP)), int(round((e - w) / GEM15_STEP))
+        h = np.full((H, W), np.nan, np.float32)
+        for la in range(int(np.floor(s)), int(np.floor(n)) + 1):
+            for lo in range(int(np.floor(w)), int(np.floor(e)) + 1):
+                items = _gem15_items(_gem15_group(la, lo), cache / "gem-15")
+                cell = next((it for it in items if it["bbox"][0] <= lo + 0.5 <= it["bbox"][2]
+                             and it["bbox"][1] <= la + 0.5 <= it["bbox"][3]), None)
+                if cell is None:
+                    log.info("GEM-15: no cell over lat %d lon %d (excluded country or ocean)", la, lo)
+                    continue
+                cs, cn, cw, ce = max(s, la), min(n, la + 1), max(w, lo), min(e, lo + 1)
+                if cn <= cs or ce <= cw:
+                    continue
+                part = _gem15_window(cell[layer], cs, cn, cw, ce)
+                r0 = int(round((n - cn) / GEM15_STEP))
+                c0 = int(round((cw - w) / GEM15_STEP))
+                hh, ww = min(part.shape[0], H - r0), min(part.shape[1], W - c0)
+                h[r0:r0 + hh, c0:c0 + ww] = part[:hh, :ww]
+                log.info("GEM-15 %s cell %s: %.1f %% void over the box part", layer, cell["id"],
+                         np.isnan(part).mean() * 100)
+        tif.parent.mkdir(parents=True, exist_ok=True)
+        with rasterio.open(tif, "w", driver="GTiff", height=H, width=W, count=1, dtype="float32", crs="EPSG:4326",
+                           transform=rasterio.Affine(GEM15_STEP, 0, w, 0, -GEM15_STEP, n), nodata=np.nan,
+                           compress="deflate") as dst:
+            dst.write(h, 1)
+            dst.update_tags(source=f"Google GEM-15 {layer} (EGM96)")
+    fine = load_geotiff(tif, "EGM96")
+    base = load_copernicus30(south, north, west, east, cache / "copernicus-30")
+    return CompositeDem(base.height, base.lat0, base.lon0, base.dlat, base.dlon, "EGM96",
+                        f"Google GEM-15 {layer.upper()} inside Copernicus GLO-30", fine=fine)
+
+
 @dataclass
 class CompositeDem(Dem):
     """A fine DEM over the area of interest inside a coarser one: the fine heights where it has them, the coarse
@@ -334,16 +442,18 @@ def load_dem(source: str | Path | None, south: float, north: float, west: float,
              focus: tuple[float, float, float, float] | None = None) -> Dem:
     """``source``: None/'' or ``srtm-1`` -> SNAP's SRTM 1" cache (missing tiles downloaded); ``copernicus-30`` ->
     Copernicus GLO-30 (downloaded into ``cache``, default ``<workspace>/cache/dem``); ``lidar-3dep`` -> a USGS 3DEP
-    lidar DSM over ``focus`` (south, north, west, east: the AOI) inside GLO-30; a folder -> SRTM tiles there; a
-    file -> GeoTIFF."""
+    lidar DSM over ``focus`` (south, north, west, east: the AOI) inside GLO-30; ``gem-15-dsm`` / ``gem-15-dtm`` ->
+    Google GEM-15 (15 m) over ``focus`` inside GLO-30; a folder -> SRTM tiles there; a file -> GeoTIFF."""
     if not source or source == "srtm-1":
         return load_srtm1(south, north, west, east)
-    if source in ("copernicus-30", "lidar-3dep"):
+    if source in ("copernicus-30", "lidar-3dep", "gem-15-dsm", "gem-15-dtm"):
         if cache is None:
             from geoeyes.config.settings import load_settings
             cache = load_settings().workspace_layout().cache_dir("dem")
         if source == "lidar-3dep":
             return load_lidar(south, north, west, east, Path(cache), focus)
+        if source.startswith("gem-15-"):
+            return load_gem15(south, north, west, east, Path(cache), source[7:], focus)
         return load_copernicus30(south, north, west, east, Path(cache) / "copernicus-30")
     p = Path(source)
     if p.is_dir():
