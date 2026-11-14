@@ -1,0 +1,44 @@
+# NISAR băng L trên các điểm trượt QL6: kế hoạch thử
+
+> Kế hoạch, 2026-11-14, chủ dự án: "cần thử gấp". Lý do: tại các taluy đã khảo sát QL6 Km118–141, pha Sentinel-1
+> băng C là nhiễu trong 2023–2026 (gamma cung ngắn 0,22–0,24 = mức nhiễu, xem
+> [`active-slopes-ql6.md`](active-slopes-ql6.md) §6a). Băng L (24 cm) giữ coherence lâu hơn dưới thực vật. Dữ liệu
+> NISAR trên đoạn: asc path 54 và 155 (frame 12), desc path 76 (frame 78), 20+5 MHz, HH(+HV), lặp 12 ngày, 10–11 ngày
+> mỗi track 2026-06-17..10-29 (gián đoạn thiết bị 2026-07-27..08-10). GSLC (L2, UTM 48N, lưới 10 m × 5 m, đã flatten
+> địa hình) ghép interferogram trực tiếp được.
+
+## Các bước
+
+| Bước | Nội dung | Kết quả | Mốc duyệt |
+|---|---|---|---|
+| **N0** Coherence | GSLC HH desc path 76, cửa sổ bbox ql6_km124_141 đọc từ xa (HTTP range, không tải cả file); coherence các cặp 12/24/36/… ngày (cửa sổ ≈ 50 × 45 m); tương tự cho stack S1 desc 91 trong 2026-06..10 trên cùng cửa sổ mặt đất; tại 6 điểm khảo sát (30 m), theo lớp Q2 (sườn thấy / không thấy), rừng và đất trống | `analyses/nisar/n0_*`, bảng và bản đồ | chủ dự án: làm tiếp N1 hay không |
+| N1 | Bộ đọc GSLC trong GeoEyes (`sensors/nisar`), stack cửa sổ GSLC, tầng điện ly split-spectrum từ frequency B | code, test | duyệt |
+| N2 | Chuỗi thời gian tại các điểm và trên sườn (PSDS / SBAS băng L) khi có thêm ngày; asc path 54 và 155 | product | duyệt |
+
+## Quy tắc quyết định N0 (cố định trước khi chạy)
+
+- **Làm tiếp** nếu ở ≥ 3/6 điểm, trung vị coherence 12 ngày của NISAR ≥ 0,4 và cao hơn coherence 12 ngày của S1 tại đó
+  ≥ 0,15, và coherence 24 ngày vẫn ≥ 0,3 ở các điểm đó.
+- **Dừng** nếu các điểm vẫn ngang S1 (chênh < 0,1): taluy mất kết hợp cả ở băng L, câu trả lời là gương phản xạ góc
+  hoặc quan trắc tại chỗ.
+- Coherence bị lệch lên ở giá trị thấp (≈ 0,13 với ~45 look): mức nhiễu được báo cạnh mỗi con số.
+
+## Kết quả N0 (2026-11-14)
+
+Script `analyses/nisar/` (`nisar_remote.py` đọc HTTP range bằng tài khoản Earthdata, `n0_fetch.py`,
+`n0_coherence.py`); 11 cửa sổ GSLC (1890 × 1580 px, mỗi cửa sổ đọc ~55 MB thay vì 6–11 GB). Trung vị coherence các
+cặp theo từng khoảng (NISAR 9/8/7/6 cặp, S1 6/5/5/3, cùng mùa 2026-06..10); mức nhiễu 0,12 (45 look).
+
+| Điểm | NISAR 12 ng | S1 12 ng | NISAR 24 ng | S1 24 ng | NISAR 48 ng | S1 48 ng | quy tắc |
+|---|---|---|---|---|---|---|---|
+| 118+600 | 0,49 | 0,25 | 0,31 | 0,24 | 0,33 | 0,20 | đạt |
+| 124+300 | 0,48 | 0,20 | 0,43 | 0,23 | 0,46 | 0,20 | đạt |
+| 125+940 | 0,41 | 0,29 | 0,42 | 0,36 | 0,33 | 0,21 | không (+0,12) |
+| 128+400 | 0,49 | 0,25 | 0,43 | 0,30 | 0,43 | 0,24 | đạt |
+| 129+500 | 0,59 | 0,33 | 0,54 | 0,33 | 0,55 | 0,27 | đạt |
+| 141+200 | 0,46 | 0,38 | 0,41 | 0,34 | 0,35 | 0,29 | không (+0,08) |
+
+Theo lớp Q2, 12 ngày: sườn không track C nào thấy 0,33 (S1 0,24), đất thoải 0,41 (0,25); ở 48 ngày sườn giảm còn
+0,21–0,25 trong khi các điểm giữ 0,33–0,55 (taluy trơ giữ coherence băng L, rừng kém hơn).
+**4/6 điểm đạt → làm tiếp N1.** Giới hạn: bốn tháng dữ liệu trong mùa mưa; coherence chưa phải dịch chuyển (tầng
+điện ly ở 20° N, sai lệch pha của cặp ngắn cần kiểm tra); vị trí điểm chính xác ~10 m.

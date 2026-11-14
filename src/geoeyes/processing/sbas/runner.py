@@ -71,6 +71,44 @@ def reference_mask(geo: dict, mean_coh: np.ndarray, ref: tuple[float, float] | N
     return mean_coh >= thr
 
 
+def force_places(spec) -> np.ndarray:
+    """(n, 2) lon, lat of ``[sbas] force_points``: a GeoJSON path (points; other geometries by their centroid) or a
+    list of [lon, lat]."""
+    if spec is None:
+        return np.zeros((0, 2))
+    if isinstance(spec, str):
+        import geopandas as gpd
+        g = gpd.read_file(spec)
+        g = g[g.geometry.notna()]
+        if g.crs is not None and g.crs.to_epsg() != 4326:
+            g = g.to_crs(4326)
+        pts = g.geometry.explode(index_parts=False)
+        pts = pts.where(pts.geom_type == "Point", pts.centroid)
+        return np.c_[pts.x.to_numpy(), pts.y.to_numpy()]
+    return np.asarray(spec, float).reshape(-1, 2)
+
+
+def forced_pixels(lon: np.ndarray, lat: np.ndarray, places: np.ndarray, radius_m: float) -> tuple[np.ndarray, int]:
+    """Flat indices of the grid pixels within ``radius_m`` of each place, at least the nearest one when it is within
+    3 × the radius (a place off the data gives none); and the number of places with no pixel."""
+    lon, lat = lon.ravel(), lat.ravel()
+    ok = np.isfinite(lon) & np.isfinite(lat)
+    if not len(places) or not ok.any():
+        return np.zeros(0, int), len(places)
+    kx = 111_320.0 * np.cos(np.radians(float(np.nanmedian(lat))))
+    out, missed = [], 0
+    reach = max(3 * radius_m, 50.0)
+    for x, y in places:
+        d = np.where(ok, np.hypot((lon - x) * kx, (lat - y) * 110_540.0), np.inf)
+        near = np.flatnonzero(d <= radius_m)
+        if not len(near):
+            k = int(np.argmin(d))
+            near = np.array([k]) if d[k] <= reach else np.zeros(0, int)
+        missed += not len(near)
+        out.append(near)
+    return np.unique(np.concatenate(out)).astype(int), missed
+
+
 def run(store, out_dir: str | Path, sbas, network, *, slc_var: str = "slc", run_id: str = "", track_id: str = "",
         psrun_id: str = "", progress=None) -> dict:
     """The SBAS engine (``sbas``: ``[sbas]``, ``network``: ``[network]``)."""
@@ -158,7 +196,12 @@ def run(store, out_dir: str | Path, sbas, network, *, slc_var: str = "slc", run_
     say(f"sbas: closure over {clos['triplets']} triplets: {masked} pixel values masked, {len(drop)} pair(s) "
         "dropped")
     frac = np.isfinite(unw).mean(0)
-    cand = np.flatnonzero((frac >= sbas.min_pair_fraction) & (mean_coh.ravel() >= sbas.min_mean_coherence))
+    base = (frac >= sbas.min_pair_fraction) & (mean_coh.ravel() >= sbas.min_mean_coherence)
+    places = force_places(getattr(sbas, "force_points", None))
+    forced, missed = forced_pixels(geo["geometry_lon"], geo["geometry_lat"], places,
+                                   float(getattr(sbas, "force_radius_m", 30.0)))
+    cand = np.union1d(np.flatnonzero(base), forced).astype(int)
+    is_forced = np.isin(cand, forced)
     deficit = np.zeros(len(cand), int)
     vel, model = iv.invert(unw[:, cand], used.design(), min_pairs=max(1, len(dates) - 1), rank_out=deficit)
     n_pairs = np.isfinite(unw[:, cand]).sum(0)
@@ -173,9 +216,15 @@ def run(store, out_dir: str | Path, sbas, network, *, slc_var: str = "slc", run_
         else:
             say(f"sbas: DEM error not estimated (B⊥ spread {np.ptp(bperp):.0f} m)")
     tcoh = iv.temporal_coherence(unw[:, cand], model)
-    ok = np.isfinite(series).all(0) & (tcoh >= sbas.min_temporal_coherence)
-    px = cand[ok]
     fin = np.isfinite(series).all(0)
+    passes = base[cand] & (tcoh >= sbas.min_temporal_coherence)
+    ok = fin & (passes | is_forced)
+    px = cand[ok]
+    if len(places):
+        f_only = ok & is_forced & ~passes
+        say(f"sbas: forced places {len(places)} ({missed} off the data): {int(is_forced.sum())} pixels, "
+            f"{int((ok & is_forced & passes).sum())} pass the masks anyway, {int(f_only.sum())} written as FORCED, "
+            f"{int((is_forced & ~fin).sum())} without a full series (not written)")
     say(f"sbas: {npx} pixels; share of the pairs with a value p50/p90/p99 "
         f"{np.percentile(frac, 50):.2f}/{np.percentile(frac, 90):.2f}/{np.percentile(frac, 99):.2f}; "
         f"{int(((frac >= sbas.min_pair_fraction)).sum())} with ≥ {sbas.min_pair_fraction:.0%} of the pairs, "
@@ -207,7 +256,8 @@ def run(store, out_dir: str | Path, sbas, network, *, slc_var: str = "slc", run_
         "point_uid": uid[sel], "lon": lon[sel], "lat": lat[sel], "line": (line[sel] * la + la // 2),
         "sample": (sample[sel] * lr + lr // 2), "height_m": hgt[sel],
         "dem_err_m": dem_err[sel] if sbas.dem_error else np.full(len(sel), np.nan, np.float32),
-        "type": np.full(len(sel), "SBAS"), "vel_los_mm_yr": v.astype(np.float32),
+        "type": np.where((is_forced & ~passes)[ok][sel], "FORCED", "SBAS"), "vel_los_mm_yr": v.astype(np.float32),
+        "forced": (is_forced & ~passes)[ok][sel].astype(np.float32),
         "vel_linear_mm_yr": v.astype(np.float32), "temporal_coherence": tcoh[ok][sel].astype(np.float32),
         "amp_dispersion": np.full(len(sel), np.nan, np.float32), "fit_rmse_mm": rmse[sel].astype(np.float32),
         "incidence_deg": inc[sel].astype(np.float32), "mean_coherence": mean_coh.ravel()[px][sel].astype(np.float32),
@@ -225,7 +275,8 @@ def run(store, out_dir: str | Path, sbas, network, *, slc_var: str = "slc", run_
     atomic_write_json(out / "network.json", netinfo)
     summary = {"engine": ENGINE, "reference_date": dates[0].isoformat(), "epochs": len(dates),
                "sbas": {"pairs": len(net.pairs), "pairs_used": len(keep_pairs), "grid": list(shape),
-                        "candidates": int(cand.size), "points": int(sel.size)},
+                        "candidates": int(cand.size), "points": int(sel.size),
+                        "forced_points": int((is_forced & ~passes)[ok][sel].sum())},
                "aps": "none", "troposphere": tropo_mode,
                "dem_error": bool(sbas.dem_error and np.any(k_dem)),
                "reference": ({"lon": float(sbas.reference[0]), "lat": float(sbas.reference[1])}

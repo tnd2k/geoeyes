@@ -136,6 +136,61 @@ Nếu một tiêu chí không đạt, báo cáo nói rõ và sản phẩm phát 
   nhiễu ở §3.4 đo sau khi đã xử lý chúng, và sự đồng thuận hai track (Q-A4) là hàng rào chặn chúng.
 - **Ổ đĩa.** Dữ liệu thô descending khoảng 32 GB cộng stack; ổ D còn 112 GB ngày 2026-11-13.
 
+## 6a. Kết quả Q1–Q3 (2026-11-14)
+
+Script và kết quả trong project: `analyses/q23_slopes.py`, `analyses/q23_figures.py`, `analyses/q23/`
+(`visibility.tif`, `visibility_geometry.tif`, `downslope.gpkg`, `q2_along_road.csv`, `q3_sites.csv`,
+`summary.json`, `q2_visibility.png`, `q3_downslope.png`).
+
+**Q1.** Product desc-091 v1: 1.461.930 điểm (2.175 DS), 2023-01-09..2026-10-27, cùng thiết lập asc v7;
+`subtr_tropo = auto` giữ APS (có lợi 0,4 %, spread 0,8 mm/năm, corr −0,04: không rò). Vận tốc LOS p2..p98
+−2,9..+3,0 mm/năm. So với asc v7 trên 14.921 ô 100 m chung: r 0,04, NMAD 1,45 mm/năm — cả hai track chủ yếu ở mức
+nhiễu. Điểm VIPHAP (300 m): không trung vị nào dưới −1,7 mm/năm, p5 không dưới −4,3.
+
+**Q2 khả năng nhìn thấy** (30 m; nhìn thấy = hình học §3.2 và ≥ 3 điểm trong ô):
+
+| Tỉ lệ ô sườn (≥ 10°) | nhìn thấy | chỉ hình học |
+|---|---|---|
+| không track nào | 46,4 % (dải 200 m: 45,1 %) | 6,0 % (3,7 %) |
+| chỉ asc | 19,2 % (19,1 %) | 34,9 % (28,8 %) |
+| chỉ desc | 21,1 % (19,9 %) | 33,8 % (39,6 %) |
+| cả hai | 13,2 % (15,9 %) | 25,3 % (27,9 %) |
+
+Chỉ riêng hình học thì chỉ mất ~5 % sườn; phần mất chính là điểm coherent (rừng): khoảng một nửa sườn dọc đường không
+có số đo → "không đo được" ở Q5, không bao giờ là "ổn định". Track thứ hai làm số sườn nhìn thấy tăng hơn gấp đôi
+(một track ≈ 32–34 %).
+
+**Q3 tốc độ trượt dọc sườn** (50 m; sàn nhiễu của trung vị ô 1,16 mm/năm asc, 1,09 desc):
+- 27.182 ô có d: 7.464 cả hai track, 9.558 chỉ asc, 10.160 chỉ desc; d p2..p98 −4,0..+3,4 (cả hai), ≈ ±5,5 (một track).
+- Cả hai nhìn thấy: χ² > 3,84 ở 7,3 % (kỳ vọng 5 %), > 6,63 ở 2,8 % (1 %); |d_asc − d_desc| ≤ 2σ ở 93 %, nhưng
+  r(d_asc, d_desc) = −0,03: hai track khớp vì cả hai là nhiễu, không phải vì cùng thấy một chuyển động.
+- Kiểm tra mới: ô một track mà track kia có ≥ 3 điểm thì track kia không được mâu thuẫn với s_other·d quá 4σ. Loại 72
+  ô, trong đó có cụm asc +79 mm/năm LOS (15 điểm, 105,09 E 20,65 N) bị đọc thành 229 mm/năm trượt dốc.
+- |d|/σ > 3 ở 490 ô (1,8 %; nhiễu Gauss chỉ 0,3 %): σ thiếu phần nhiễu tương quan không gian. Các mảng −2..−5 "đi
+  lên dốc" (tây nam Km128) và mảng đối xứng ở sườn hướng ngược cho thấy một tín hiệu LOS chung (sót khí quyển / ramp)
+  bị chiếu qua dấu của độ nhạy → Q4 phải đo nhiễu của d theo từng hướng sườn, và chỉ nhận một vùng khi nó không giải
+  thích được bằng độ lệch LOS của lân cận.
+- Ứng viên mạnh nhất: 105,072 E 20,663 N, cách đường ~1,9 km, dốc 40°+, desc −9,5 mm/năm trên 3 ô liền → d ≈ +15
+  mm/năm; nhưng các ô bên cạnh ở sườn hướng ngược cũng có desc −7..−8 (d −18..−23), nên nhiều khả năng là chuyển động
+  thẳng đứng hoặc nhiễu desc hơn là trượt — cần kiểm tra ảnh (mỏ đá?).
+- Điểm khảo sát (150 m): 118+600 d max 4,2; 124+300 trung vị −1,9 (không trượt xuống); 125+940 max 2,7; 128+400 max
+  3,5; 129+500 max 4,8 mm/năm; không điểm nào rõ ràng đang hoạt động. 141+200: không có ô trong 150 m (rìa bbox).
+
+**Ép chuỗi thời gian tại các điểm khảo sát (2026-11-14, chủ dự án).** Hai cách:
+- SBAS trên SLC đã phase linking (product desc v2–v4, tuỳ chọn mới `[sbas] force_points`, type FORCED): nới mặt nạ
+  (58 nghìn điểm) thì NMAD vận tốc 14 mm/năm so với 1,3 của PSDS (closure che 38 % giá trị: lỗi unwrap); các pixel
+  ép cách nhau 30 m lệch nhau hàng chục mm/năm. Như cấu hình hiện tại thì không dùng được.
+- Cung ngắn (`analyses/forced_arcs.py`): mỗi pixel độ phân giải đầy đủ trong 30 m quanh điểm được nối với tối đa 8
+  điểm PSDS cách 20–150 m; pha cung unwrap theo thời gian bằng periodogram (v, dh); chuỗi = chuỗi điểm tham chiếu +
+  cung. Kiểm chứng leave-one-out trên 150 điểm PSDS: dựng lại 107, chênh vận tốc p50 −0,05, NMAD 0,44, |dv| p90 0,98
+  mm/năm; dấu hiệu chỉnh trên cặp PSDS (0,97 so với 0,10).
+  Tại các điểm khảo sát, độ kết hợp của cung bằng mức nhiễu: gamma p50 0,22–0,24 (nhiễu thuần 0,23, p95 0,28; cung
+  PSDS→PSDS 0,52), kể cả trước ngày sập 2025-12-14 và chỉ riêng 2023–2024 (0,28–0,32 so với nhiễu 0,30). Chỉ
+  Km118+600 đo được 6/37 pixel (v −1,3 mm/năm, điểm tham chiếu −1,7) và Km141+200 một pixel (−1,3).
+  **Kết luận:** các taluy đã khảo sát không có pha kết hợp ở Sentinel-1 băng C trong 2023–2026 (thực vật, đào đắp,
+  sửa chữa); câu trả lời ở đó là "không đo được", không phải "ổn định". Muốn đo cần cảm biến khác (băng L, gương
+  phản xạ góc trên taluy, hoặc quan trắc tại chỗ).
+
 ## 7. Tài liệu tham khảo
 
 Trích từ trí nhớ ngày 2026-11-13; số tập và trang sẽ kiểm tra trên Crossref ở Q0.

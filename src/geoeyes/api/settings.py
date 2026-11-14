@@ -58,6 +58,8 @@ FIELDS: list[tuple[str, str, str]] = [(s, k, catalog.help_of(s, k)) for s, k in 
     ("sbas", "min_pair_fraction"),
     ("sbas", "min_mean_coherence"),
     ("sbas", "min_temporal_coherence"),
+    ("sbas", "force_points"),
+    ("sbas", "force_radius_m"),
     ("sbas", "troposphere"),
     ("sbas", "troposphere_min_relief_m"),
     ("sbas", "dem_error"),

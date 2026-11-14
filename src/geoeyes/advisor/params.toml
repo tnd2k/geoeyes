@@ -382,6 +382,28 @@ typical = "Empty, or a GNSS station."
 typical_vi = "Để trống, hoặc một trạm GNSS."
 related = ["ps.ref_centre_lonlat"]
 
+[sbas.force_points]
+help = "Places that must have a series whatever the masks: a GeoJSON of points, or [[lon, lat], ...]"
+help_vi = "Các vị trí bắt buộc có chuỗi thời gian bất kể mặt nạ: GeoJSON điểm, hoặc [[kinh độ, vĩ độ], ...]"
+use = "Surveyed landslides, bridges or buildings where no pixel passes the masks. The pixels there are written as type FORCED with their temporal and mean coherence."
+use_vi = "Điểm sạt trượt đã khảo sát, cầu hoặc công trình mà không pixel nào qua mặt nạ. Các pixel đó được ghi với type FORCED kèm độ nhất quán thời gian và coherence trung bình."
+risk = "A forced series can be pure noise: read it with its coherence, never as a measurement of the same quality as the other points."
+risk_vi = "Chuỗi bắt buộc có thể chỉ là nhiễu: đọc kèm coherence của nó, không coi như số đo cùng chất lượng với các điểm khác."
+typical = "Empty; the landslide survey of the area."
+typical_vi = "Để trống; bộ điểm khảo sát sạt trượt của khu vực."
+related = ["sbas.force_radius_m", "sbas.min_temporal_coherence"]
+
+[sbas.force_radius_m]
+help = "Radius around each forced place (m); at least the nearest pixel"
+help_vi = "Bán kính quanh mỗi vị trí bắt buộc (m); tối thiểu là pixel gần nhất"
+use = "30 m takes the one to four multilooked pixels that cover a road cut."
+use_vi = "30 m lấy một đến bốn pixel đã multilook phủ một taluy đường."
+risk = "A large radius mixes the slope with the road and the valley."
+risk_vi = "Bán kính lớn trộn sườn với mặt đường và thung lũng."
+typical = "30"
+typical_vi = "30"
+related = ["sbas.force_points"]
+
 [sbas.source]
 help = "auto: phase-linked SLC when phase linking is on; slc or linked to force one"
 help_vi = "auto: SLC đã liên kết pha khi bật liên kết pha; slc hoặc linked để ép một loại"

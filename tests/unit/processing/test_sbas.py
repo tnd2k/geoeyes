@@ -113,6 +113,40 @@ def test_sbas_run_recovers_a_subsiding_bowl(tmp_path):
     assert res
 
 
+def test_forced_pixels_by_radius_nearest_and_off_the_data():
+    from geoeyes.processing.sbas.runner import forced_pixels
+    y, x = np.mgrid[0:20, 0:20].astype(float)
+    lat, lon = 15 + y * 1e-4, 108 + x * 1e-4                      # ~11 m pixels
+    ix, missed = forced_pixels(lon, lat, np.array([[108.0010, 15.0010], [108.0021, 15.0010], [109.0, 16.0]]), 15.0)
+    assert missed == 1                                             # the third place is off the data
+    assert 10 * 20 + 10 in ix                                      # the centre pixel of the first place
+    assert 10 * 20 + 19 in ix                                      # 22 m beyond the edge: its nearest pixel
+    assert 6 <= len(ix) < 20                                       # a ~15 m disc of ~11 m pixels + 1
+    ix0, _ = forced_pixels(lon, lat, np.array([[108.00104, 15.00104]]), 0.0)
+    assert list(ix0) == [10 * 20 + 10]                             # radius 0: the nearest pixel only
+
+
+def test_forced_points_are_written_and_kept_by_the_product(tmp_path):
+    from geoeyes.config.schema import NetworkSection, SbasSection
+    from geoeyes.io.points import read_points
+    from geoeyes.processing.sbas.runner import run
+    from geoeyes.products.builder import build_product
+    store, _ = _stack(tmp_path)
+    out = tmp_path / "run"
+    # an impossible temporal-coherence mask: only the forced places come out
+    place = (108.0048, 15.0048)
+    smy = run(store, out, SbasSection(looks_az=2, looks_rg=2, goldstein_alpha=0.3, reference=(108.0005, 15.0005),
+                                      min_mean_coherence=1.0, min_temporal_coherence=1.0, force_points=[place], force_radius_m=15.0),
+              NetworkSection(max_temporal_days=36), track_id="test-desc")
+    pts = read_points(out / "points.parquet")
+    assert len(pts) == smy["sbas"]["forced_points"] > 0
+    assert (pts["type"] == "FORCED").all() and (pts["forced"] == 1).all()
+    assert (np.hypot((pts.lon - place[0]) * 107_500, (pts.lat - place[1]) * 110_540) < 25).all()
+    res = build_product(out, tmp_path / "products", project="t", track_id="test-desc")
+    prod = read_points(f"{res['path']}/points.parquet")
+    assert len(prod) == len(pts) and (prod["extra_forced"] == 1).all()        # not taken by the spatial filter
+
+
 def test_method_sbas_selects_the_sbas_engine():
     from geoeyes.config.loader import load_dict
     from geoeyes.controller.phases.ps import engine_of
