@@ -241,7 +241,9 @@ def stack_qc(store: Path, out: Path | None = None, *, size: int = 1200, crop: in
         return float((a * b).sum() / den) if den > 0 else 0.0     # an empty crop (no data): no correlation
 
     kh = ds.get("kh", None)
-    linked = "slc_linked" in ds
+    # the linked SLC only once phase linking is done: a run stopped (or still running) leaves slc_linked partly
+    # written (zeros), and its "linked coherence" read 0.0 on every date (hanoi_csk_quangan_gem15, 2026-11-14)
+    linked = "slc_linked" in ds and bool(ds.attrs.get("phase_linking_done"))
     if linked:
         tc = ds["pl_temporal_coherence"].values if "pl_temporal_coherence" in ds else None
         if tc is not None:
