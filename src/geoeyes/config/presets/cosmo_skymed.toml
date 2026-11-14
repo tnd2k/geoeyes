@@ -36,6 +36,12 @@ weed_max_noise = 2.5
 weed_adjacent_keep_per_group = 2
 unwrap_grid_size = 10
 unwrap_gold_n_win = 64
+# 2026-11-14 (owner; docs/en/research/unwrap-patch-edges/p3_results.md): the "auto" prefilter sigma (64 / 8 x 10 m =
+# 80 m) left the cell phase too smooth for the PS residuals, which wrapped and flipped PS groups by a cycle on
+# atmospheric dates; 40 m with the patch edges fix: neighbour 2pi jumps -39 %, time-series cycle flips -26 %, fit RMSE
+# 3.78 -> 3.71 mm on Hanoi. The time-model fix ("y") overfits 17 dates and is skipped below 40 interferograms anyway
+unwrap_grid_filter_sigma = 40
+unwrap_patch_cycles = "spatial"
 unwrap_irls_target_rms = 0.005
 unwrap_irls_epsilon = 0.0005
 scla_deramp = "y"

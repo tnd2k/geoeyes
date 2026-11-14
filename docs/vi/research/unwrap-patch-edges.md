@@ -7,7 +7,9 @@
 > **P1–P3 xong 2026-11-14** ([`unwrap-patch-edges/p3_results.md`](unwrap-patch-edges/p3_results.md)): phép sửa theo
 > mép một mình không đạt P-A1 (−8 %); lỗi là các nhóm PS lật chu kỳ do bộ lọc lưới 80 m, không phải mảng lớn; với thước
 > đo thứ hai theo thời gian (M4), σ 40 m + sửa theo mép là biến thể duy nhất tốt hơn cả về không gian, thời gian và độ
-> khớp (M1 −39 %, M4 −26 %, fit RMSE 3,78 → 3,71 mm). P4 chờ chủ dự án.
+> khớp (M1 −39 %, M4 −26 %, fit RMSE 3,78 → 3,71 mm). **P4 (chủ dự án, 2026-11-14): preset CSK
+> `unwrap_grid_filter_sigma = 40`, `unwrap_patch_cycles = "spatial"`**; ICEYE giữ nguyên (chưa thử); cấu hình đóng băng
+> của golden giữ giá trị cũ. Còn mở: P-A3 trên ql6 asc (S1), đưa M4 vào module.
 
 ## 1. Vì sao
 
