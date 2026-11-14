@@ -27,7 +27,42 @@ def enabled(ctx) -> bool:
     a = ctx.cfg.acquire
     if a.opendata:
         return not a.archive
-    return ctx.track.sensor is Sensor.SENTINEL1 and not a.archive and a.date_range is not None
+    return ctx.track.sensor in (Sensor.SENTINEL1, Sensor.NISAR) and not a.archive and a.date_range is not None
+
+
+# ---------------------------------------------------------------------------------------------------- NISAR GSLC
+def _nisar(ctx) -> bool:
+    return ctx.track.sensor is Sensor.NISAR and not _opendata(ctx)
+
+
+def _nisar_refs(ctx) -> list:
+    """GSLC granules of the track over the AOI on ASF (one per date), cached in the context."""
+    if "acquire" not in ctx.cache:
+        from geoeyes.core.errors import DataError
+        from geoeyes.sensors.nisar.gslc import search
+        a = ctx.cfg.acquire
+        start, end = a.date_range
+        refs = search(tuple(ctx.cfg.aoi.bbox), track=ctx.track.relative_orbit, frame=ctx.track.frame,
+                      direction=ctx.track.direction.value, start=start, end=end)
+        if not refs:
+            raise DataError(f"{ctx.track_id}: no NISAR GSLC over the AOI on ASF (track {ctx.track.relative_orbit}, "
+                            f"frame {ctx.track.frame}, {start}..{end})")
+        if a.max_per_month:
+            by_month: dict[str, list] = defaultdict(list)
+            for r in refs:
+                by_month[f"{r.date:%Y-%m}"].append(r)
+            refs = [r for m in sorted(by_month) for r in by_month[m][:a.max_per_month]]
+        ctx.cache["acquire"] = refs
+        log.info("%s: %d NISAR GSLC dates on ASF (%s..%s)", ctx.track_id, len(refs), refs[0].date, refs[-1].date)
+    return ctx.cache["acquire"]
+
+
+def _nisar_args(ctx) -> dict:
+    from geoeyes.controller.phases.build_stack import scenes_root
+    from geoeyes.sensors.nisar.acquire import MARGIN_M
+    m = ctx.cfg.acquire.opendata_margin_m
+    return {"root": scenes_root(ctx), "bbox": tuple(ctx.cfg.aoi.bbox),
+            "margin_m": float(m) if m is not None else MARGIN_M}
 
 
 def _opendata(ctx) -> bool:
@@ -110,6 +145,9 @@ def problem(ctx) -> str | None:
         return _od_problem(ctx)
     if ctx.cfg.aoi.bbox is None:
         return "[aoi] bbox is required to search Sentinel-1 bursts"
+    if _nisar(ctx):
+        return None if ctx.track.relative_orbit is not None else \
+            f"{ctx.track_id}: relative_orbit (the NISAR track number) is required to search GSLC granules"
     from geoeyes.geometry.corridor import problem as corridor_problem
     if p := corridor_problem(ctx.cfg, ctx.project.root):
         return p
@@ -170,6 +208,10 @@ def fingerprint(ctx) -> str:
         return sha256_params({"items": sorted(s["item"] for s in _od_stack(ctx)["scenes"]),
                               "aoi": list(ctx.cfg.aoi.bbox), "margin_m": _od_margin(ctx)})
     try:
+        if _nisar(ctx):
+            args = _nisar_args(ctx)
+            return sha256_params({"granules": sorted(r.granule for r in _nisar_refs(ctx)), "aoi": list(args["bbox"]),
+                                  "margin_m": args["margin_m"]})
         refs = catalogue(ctx)
     except Exception as exc:                     # offline: keep what the last run downloaded
         prev = _previous(ctx).get("fingerprint")
@@ -187,6 +229,10 @@ def outputs_exist(ctx) -> bool:
         return bool(_od_stack(ctx)["scenes"]) and not _od_missing(ctx)
     if ctx.cache.get("acquire_offline"):
         return True
+    if _nisar(ctx):
+        from geoeyes.sensors.nisar.acquire import missing
+        a = _nisar_args(ctx)
+        return not missing(_nisar_refs(ctx), a["root"], a["bbox"], margin_m=a["margin_m"])
     refs = catalogue(ctx)
     return bool(refs) and all(_complete(p) for r in refs for p in burst_paths(ctx.workspace, r))
 
@@ -199,6 +245,11 @@ def changes(ctx) -> str:
         return f"{len(missing)} open-data scene(s) to fetch: {', '.join(missing)}" if missing else ""
     if ctx.cache.get("acquire_offline"):
         return ""
+    if _nisar(ctx):
+        from geoeyes.sensors.nisar.acquire import missing
+        a = _nisar_args(ctx)
+        miss = missing(_nisar_refs(ctx), a["root"], a["bbox"], margin_m=a["margin_m"])
+        return f"{len(miss)} NISAR GSLC date(s) to subset: {', '.join(map(str, miss))}" if miss else ""
     refs = catalogue(ctx)
     prev = (_previous(ctx).get("result") or {}).get("dates")
     new = sorted({str(r.date) for r in refs} - set(prev or ()))
@@ -233,6 +284,13 @@ def _od_run(ctx) -> dict:
 def run(ctx) -> dict:
     if _opendata(ctx):
         return _od_run(ctx)
+    if _nisar(ctx):
+        from geoeyes.core.logging import event
+        from geoeyes.sensors.nisar.acquire import fetch
+        a = _nisar_args(ctx)
+        got = fetch(_nisar_refs(ctx), a["root"], a["bbox"], margin_m=a["margin_m"],
+                    progress=lambda i, k, g: event(log, "progress", f"subset {g}", stage="acquire", done=i, total=k))
+        return {"acquisitions": len(got), "dates": [g["date"] for g in got], "bytes": sum(g["bytes"] for g in got)}
     from geoeyes.config.settings import load_settings
     from geoeyes.processing.acquire.s1_bursts import download
     refs = catalogue(ctx)
