@@ -91,3 +91,21 @@ the `common` functions), sensor `nisar` + preset, the acquire and build_stack ph
   the chained plane, amplified by a 4-month series); v5 removed both (the NW corner keeps ±50 mm around 2026-09-23,
   opposite on the two steps: a one-date local delay, not a cycle). Velocities at the sites (30 m): −5..−15 mm/yr
   over 4 months, not yet a rate.
+
+## N2 start: the ascending tracks (2026-11-15)
+
+The v5 settings became the NISAR preset (owner). Ionosphere over the window from the GUNW of every pair: planar
+on all three tracks (RMS left after a plane ≤ 0.24 rad); the ascending passes (~05:20 local) carry 0.6–2 rad, the
+descending (~18:40 local) up to 13 rad.
+
+| Track | dates | points (DS) | DS threshold | patch-edge cycles | floor |
+|---|---|---|---|---|---|
+| desc 76 v5 | 10 (2026-10-05 RFI) | 641 k (293 k) | 0.5 | 0.15 % | 1.09 % |
+| asc 155 v1 | 9 (2026-09-16 RFI) | 679 k (293 k) | 0.5 | 0.06 % | 0.21 % |
+| asc 54 v1 | 11 | 1.31 M (581 k) | 0.5 | **3.39 %** | 0.88 % |
+| asc 54 v2 | 11 | 1.16 M (434 k) | 0.7 | 0.17 % | 0.07 % |
+
+asc 54 has the highest linked coherence (439 k DS candidates even at 0.7); at 0.5 its weakest DS broke the
+unwrapping on four steps. v2 keeps one block on the west edge one cycle off on the first step (2026-06-17 → 06-29),
+which offsets the whole series of that block (≈ +200 mm/yr there), and its ramp trend was kept ("plane depends on
+the frame"). The project now has `ds_coherence_min = 0.7` for all tracks; desc 76 and asc 155 were made at 0.5.

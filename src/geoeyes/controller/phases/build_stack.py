@@ -204,6 +204,8 @@ def problem(ctx) -> str | None:
     if ctx.track.sensor not in (Sensor.SENTINEL1, Sensor.CAPELLA, Sensor.COSMO_SKYMED, Sensor.ICEYE, Sensor.UMBRA,
                                 Sensor.NISAR):
         return f"no native stack builder for {ctx.track.sensor.value} yet"
+    if ctx.cfg.stack.ionosphere == "gunw" and ctx.track.sensor is not Sensor.NISAR:
+        return "[stack] ionosphere = 'gunw' needs a NISAR track (the GUNW ionosphere screens)"
     return None
 
 

@@ -159,6 +159,40 @@ def _split_spectrum(st, scenes, dates, reference, offsets, shape, xs, ys, ref, p
                     ionosphere_freqs_hz=[fa, fb], ionosphere_model=model, ionosphere_cell_m=cell_m)
 
 
+def _gunw_iono(st, scenes, dates, reference, shape, xs, ys, ref, lon, lat, pol) -> None:
+    """The ionosphere from NISAR's own GUNW screens of the consecutive pairs (``sensors.nisar.gunw``), chained to the
+    reference and removed from ``slc``; dates the chain does not reach keep no correction (logged)."""
+    from geoeyes.sensors.nisar import gunw
+    from geoeyes.sensors.nisar.remote import session
+    ny, nx = shape
+    bbox = (float(np.nanmin(lon)), float(np.nanmin(lat)), float(np.nanmax(lon)), float(np.nanmax(lat)))
+    pairs = gunw.search(bbox, track=ref.track, frame=ref.frame)
+    cache = Path(scenes[reference]).parent.parent / "gunw_iono"
+    sess = session()
+    log.info("ionosphere: GUNW screens, %d pairs of track %d frame %d on ASF", len(pairs), ref.track, ref.frame)
+    phis, info = gunw.chain(dates, reference, pairs, lambda g: gunw.iono_screen(g, xs, ys, cache, pol=pol, sess=sess))
+    st.allocate("iono", ("date", "y", "x"), np.float32, chunks={"y": 512, "x": 512},
+                attrs={"units": "rad", "note": "ionospheric phase at frequency A removed from slc (NISAR GUNW "
+                                               "ionospherePhaseScreen of the consecutive pairs, chained)"})
+    missing = []
+    for k, d in enumerate(dates):
+        phi = phis.get(d)
+        if phi is None:
+            missing.append(str(d))
+            phi = np.zeros((ny, nx), np.float32)
+        phi = np.broadcast_to(phi, (ny, nx)).astype(np.float32)
+        phi = phi - float(np.mean(phi))                   # a constant is nothing (the points are referenced)
+        sel = {"date": slice(k, k + 1)}
+        a = np.asarray(st.read("slc", date=k))
+        st.write_region("slc", (a * np.exp(1j * phi)).astype(np.complex64)[None], sel)
+        st.write_region("iono", phi[None], sel)
+        log.info("%s: ionosphere (GUNW chain) against %s: %.2f..%.2f rad", d, reference, float(phi.min()),
+                 float(phi.max()))
+    if missing:
+        log.warning("ionosphere: no GUNW chain to the reference for %s: not corrected", ", ".join(missing))
+    st.update_attrs(ionosphere="gunw", ionosphere_pairs=info, ionosphere_not_corrected=missing)
+
+
 def build_gslc_stack(scenes: dict[date, Path], reference: date, dem: Dem, out: Path, *, aoi: BBox, track_id: str = "",
                      stack_id: str = "", overwrite: bool = False, pol: str = "HH", geo_spacing_m: float = 150.0,
                      phase_sign: int = 1, sensor: str = "nisar", drop_corrupt: bool = True,
@@ -280,8 +314,10 @@ def build_gslc_stack(scenes: dict[date, Path], reference: date, dem: Dem, out: P
     if ionosphere == "split_spectrum":
         _split_spectrum(st, scenes, dates, reference, offsets, (ny, nx), xs, ys, ref, pol, ionosphere_model,
                         ionosphere_smooth_m, iono_cell_m, iono_min_cross_coherence)
+    elif ionosphere == "gunw":
+        _gunw_iono(st, scenes, dates, reference, (ny, nx), xs, ys, ref, lon, lat, pol)
     elif ionosphere != "none":
-        raise DataError(f"ionosphere {ionosphere!r}: none | split_spectrum")
+        raise DataError(f"ionosphere {ionosphere!r}: none | split_spectrum | gunw")
     st.write("coreg_residual", np.zeros((len(dates), 2), np.float32), ("date", "axis"),
              attrs={"units": "pixels", "axis": "lines, samples", "note": "geocoded products: no coregistration"})
     return st
