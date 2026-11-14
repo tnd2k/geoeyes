@@ -158,6 +158,20 @@ def test_gslc_stack_geometry_baselines_and_phase(tmp_path):
     assert np.sign(kh) == np.sign(float(np.nanmedian(ds["kh"][2].values))) * -1
 
 
+def test_gunw_chain_through_a_left_out_date_and_a_break():
+    from geoeyes.sensors.nisar.gunw import GunwRef, chain
+    d = [date(2026, 9, 1) + timedelta(days=12 * k) for k in range(6)]
+    # pairs d0-d1, d1-d2, d2-d3 (d2 is not in the stack), no pair d3-d4, d4-d5
+    pairs = [GunwRef(d[i], d[i + 1], f"g{i}", "") for i in (0, 1, 2, 4)]
+    val = {f"g{i}": np.full((2, 2), float(i + 1), np.float32) for i in range(5)}
+    stack_dates = [d[0], d[1], d[3], d[4], d[5]]
+    out, info = chain(stack_dates, d[1], pairs, lambda g: val[g.granule])
+    assert np.allclose(out[d[1]], 0) and np.allclose(out[d[0]], -1.0)      # ifg(ref, d0) = −ifg(d0, ref)
+    assert np.allclose(out[d[3]], 2.0 + 3.0)                               # through the left-out d2
+    assert out[d[4]] is None and out[d[5]] is None                         # beyond the break
+    assert "chain broken" in info[f"{d[3]}/{d[4]}"]
+
+
 def test_corrupt_date_found_by_the_pair_over_it():
     from geoeyes.processing.stack.native.gslc_stack import corrupt_dates
     rng = np.random.default_rng(1)

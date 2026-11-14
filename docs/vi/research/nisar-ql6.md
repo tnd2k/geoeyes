@@ -89,3 +89,21 @@ hàm `common`), sensor `nisar` + preset, các phase acquire và build_stack. Pro
   điện ly sót lại sau mặt phẳng cộng dồn, khuếch đại vì chuỗi 4 tháng); v5 bỏ được cả hai (góc tây bắc còn ±50 mm
   quanh 2026-09-23, ngược dấu ở hai bước: trễ cục bộ của một ngày, không phải chu kỳ). Vận tốc tại các điểm (30 m):
   −5..−15 mm/năm trên 4 tháng, chưa phải tốc độ.
+
+## Bắt đầu N2: các track asc (2026-11-15)
+
+Thiết lập v5 đã thành preset NISAR (chủ dự án). Tầng điện ly trên cửa sổ, từ GUNW của mọi cặp: phẳng ở cả ba track
+(RMS còn lại sau mặt phẳng ≤ 0,24 rad); các lượt asc (~05h20 giờ địa phương) chỉ 0,6–2 rad, lượt desc (~18h40)
+tới 13 rad.
+
+| Track | ngày | điểm (DS) | ngưỡng DS | bước nhảy chu kỳ theo mảng | nền |
+|---|---|---|---|---|---|
+| desc 76 v5 | 10 (2026-10-05 RFI) | 641 n (293 n) | 0,5 | 0,15 % | 1,09 % |
+| asc 155 v1 | 9 (2026-09-16 RFI) | 679 n (293 n) | 0,5 | 0,06 % | 0,21 % |
+| asc 54 v1 | 11 | 1,31 tr (581 n) | 0,5 | **3,39 %** | 0,88 % |
+| asc 54 v2 | 11 | 1,16 tr (434 n) | 0,7 | 0,17 % | 0,07 % |
+
+asc 54 có độ kết hợp sau phase linking cao nhất (439 n ứng viên DS ngay cả ở 0,7); ở 0,5 các DS yếu nhất làm hỏng
+unwrap ở bốn bước. v2 còn một khối ở mép tây lệch một chu kỳ ở bước đầu (2026-06-17 → 06-29), làm lệch cả chuỗi của
+khối đó (≈ +200 mm/năm), và xu hướng ramp bị giữ ("plane depends on the frame"). Project giờ đặt
+`ds_coherence_min = 0.7` cho mọi track; desc 76 và asc 155 đã chạy ở 0,5.

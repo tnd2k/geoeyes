@@ -165,7 +165,8 @@ class StackSection(_Section):
     incremental: bool = True
     # Sentinel-1 native: "split_spectrum" estimates the ionospheric phase of every secondary by range
     # split-spectrum and removes it (geoeyes.processing.stack.native.iono; dusk passes near the equatorial anomaly)
-    ionosphere: Literal["none", "split_spectrum"] = "none"
+    # "gunw": NISAR only, the ionospherePhaseScreen of NISAR's GUNW pairs (sensors.nisar.gunw)
+    ionosphere: Literal["none", "split_spectrum", "gunw"] = "none"
     # the ionosphere is estimated over the whole bursts: a plane around the AOI with Gaussian weights of
     # ionosphere_smooth_m (default), a quadratic surface or a plane over the bursts, or a Gaussian surface
     ionosphere_model: Literal["local", "quadratic", "plane", "smooth"] = "local"

@@ -10,6 +10,7 @@ from pathlib import Path
 from geoeyes.core.errors import DataError
 
 BLOCK = 4 * 1024 * 1024
+RETRIES = 6                         # ~10 min of pauses in all before a read gives up
 URS = "urs.earthdata.nasa.gov"
 
 
@@ -46,8 +47,19 @@ class RangeFile:
         self.url = r.url                                   # the signed URL after the redirects
         return int(r.headers["Content-Range"].split("/")[1])
 
-    def _get(self, a: int, b: int):
-        return self.s.get(self.url, headers={"Range": f"bytes={a}-{b}"}, timeout=300)
+    def _get(self, a: int, b: int, tries: int = RETRIES):
+        """One range request; a dropped connection or a DNS failure is retried with a growing pause (HCMC
+        2026-11-15: 'Remote end closed connection' after 9 of 11 dates)."""
+        import time
+
+        import requests
+        for k in range(tries):
+            try:
+                return self.s.get(self.url, headers={"Range": f"bytes={a}-{b}"}, timeout=300)
+            except (requests.ConnectionError, requests.Timeout):
+                if k == tries - 1:
+                    raise
+                time.sleep(min(10 * 2 ** k, 300))
 
     def _block(self, k: int) -> bytes:
         if k not in self.cache:
