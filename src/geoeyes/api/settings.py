@@ -33,6 +33,7 @@ FIELDS: list[tuple[str, str, str]] = [(s, k, catalog.help_of(s, k)) for s, k in 
     ("network", "max_perp_m"),
     ("network", "max_temporal_days"),
     ("stack", "dem"),
+    ("stack", "dem_fill"),
     ("stack", "esd"),
     ("stack", "multilook"),
     ("stack", "incremental"),
@@ -107,6 +108,7 @@ ORDER = ["project", "aoi", "acquire", "network", "stack", "phase_linking", "sele
          "report"]
 SUGGESTIONS = {("atmosphere", "method"): ["none", "era5", "cerra", "gacos"],
                ("stack", "dem"): ["srtm-1", "copernicus-30", "gem-15-dsm", "gem-15-dtm"],
+               ("stack", "dem_fill"): ["copernicus-30", "srtm-1"],
                ("network", "reference"): ["auto"],
                ("ps", "max_topo_err"): ["auto", "auto_master"], ("ps", "unwrap_time_win"): ["auto"],
                ("ps", "unwrap_grid_filter_sigma"): ["auto", "cells"], ("ps", "ref_radius"): ["inf"]}
@@ -116,7 +118,8 @@ WORD_BOOL = {("sbas", "troposphere"): ["auto", "true", "false"]}
 PS_WORDS = {"max_topo_err": {"auto", "auto_master"}, "unwrap_time_win": {"auto"},
             "unwrap_grid_filter_sigma": {"auto", "cells"}, "ref_radius": {"inf"}}
 # [ps] keys with a fixed set of values (the form offers all of them, not only y / n)
-PS_OPTIONS = {"scla_deramp": ["n", "y", "auto"], "subtr_tropo": ["y", "n", "auto"],"unwrap_ps_rate": ["auto", "y", "n"],
+PS_OPTIONS = {"scla_deramp": ["n", "y", "auto"], "subtr_tropo": ["y", "n", "auto"],
+              "unwrap_ps_rate": ["auto", "y", "n"],
               "unwrap_patch_cycles": ["n", "y", "spatial", "both"],
               "unwrap_grid_filter": ["gaussian", "goldstein", "none"], "select_method": ["PERCENT", "DENSITY"],
               "scn_time_fit": ["linear", "mean"], "select_nr_scaling": ["low_coherence", "population"],

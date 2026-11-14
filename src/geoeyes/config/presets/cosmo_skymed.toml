@@ -5,6 +5,12 @@ max_perp_m = 800.0
 [stack]
 geometry = "radar"
 esd = false
+# Google GEM-15 DSM (15 m, building heights) inside GLO-30, voids (water) filled from it (owner, 2026-11-14): on Hanoi
+# CSK fit RMSE 4.08 -> 3.35 mm and time-series cycle flips 207 -> 59 vs SRTM 1"; X band with large B-perp feels
+# the height error, Sentinel-1 (TOPS geometry on ~400 m nodes) does not and keeps SRTM. dem_fill = "srtm-1" fills
+# from SRTM instead
+dem = "gem-15-dsm"
+dem_fill = "copernicus-30"
 
 [phase_linking]
 # CSK chain: phase linking + Gaussian post-filter (no wavelet / FAMM / Goldstein filtering); PS keep their SLC

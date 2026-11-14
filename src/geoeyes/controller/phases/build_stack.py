@@ -278,6 +278,8 @@ def _fingerprint(ctx, sigs: dict[str, str]) -> str:
     if (corr := _corridor(ctx)) is not None:         # stacks without a corridor keep their fingerprint
         from geoeyes.geometry.corridor import digest
         p["corridor"] = digest(corr)
+    if ctx.cfg.stack.dem_fill != "copernicus-30" and str(ctx.cfg.stack.dem).startswith(("gem-15-", "lidar-")):
+        p["dem_fill"] = ctx.cfg.stack.dem_fill       # the GLO-30 fill (the only one before the option) keeps it
     if ctx.cfg.stack.coreg_model != "constant":      # stacks built before the option keep their fingerprint
         p["coreg_model"] = ctx.cfg.stack.coreg_model
     if ctx.cfg.stack.resample_kernel != "spline" and ctx.track.sensor in STRIPMAP_KERNEL_SENSORS:
@@ -351,7 +353,8 @@ def run(ctx) -> dict:
     t = target(ctx)
     w, s, e, n = ctx.cfg.aoi.bbox
     dem = load_dem(None if ctx.cfg.stack.dem in ("", "srtm-1") else ctx.cfg.stack.dem, s - 0.2, n + 0.2,
-                   w - 0.2, e + 0.2, cache=ctx.workspace.cache_dir("dem"), focus=(s, n, w, e))
+                   w - 0.2, e + 0.2, cache=ctx.workspace.cache_dir("dem"), focus=(s, n, w, e),
+                   fill=ctx.cfg.stack.dem_fill)
     aoi = BBox.from_sequence([w, s, e, n])
     out = t["path"]
     keep = reusable(ctx)

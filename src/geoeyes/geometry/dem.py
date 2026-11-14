@@ -380,12 +380,13 @@ def _gem15_window(url: str, south: float, north: float, west: float, east: float
 
 
 def load_gem15(south: float, north: float, west: float, east: float, cache: Path, layer: str = "dsm",
-               focus: tuple[float, float, float, float] | None = None) -> Dem:
+               focus: tuple[float, float, float, float] | None = None, fill: str = "copernicus-30") -> Dem:
     """Google GEM-15 (15 m, EGM96; ``layer`` ``dsm`` or ``dtm``) over ``focus`` (south, north, west, east; default
     the box) plus a margin, as a 0.5" lat/lon grid read from the public COGs (one window per 1-degree cell, kept in
-    ``cache`` as a GeoTIFF of the box), inside Copernicus GLO-30 over the whole box: GEM-15 masks water (plus a
-    9 m buffer), snow and low-texture ground as voids, which the GLO-30 heights fill. EGM96 and EGM2008 differ by
-    well under a metre, so the composite keeps one datum."""
+    ``cache`` as a GeoTIFF of the box), inside ``fill`` (Copernicus GLO-30 or SRTM 1") over the whole box: GEM-15
+    masks water (plus a 9 m buffer), snow and low-texture ground as voids, which the fill heights replace; outside
+    its coverage (China, Russia, Mongolia, Greenland) the fill DEM alone. EGM96 and EGM2008 differ by well under a
+    metre, so the composite keeps one datum."""
     import rasterio
     if layer not in ("dsm", "dtm"):
         raise DataError(f"GEM-15 layer {layer!r}: dsm | dtm")
@@ -421,9 +422,21 @@ def load_gem15(south: float, north: float, west: float, east: float, cache: Path
             dst.write(h, 1)
             dst.update_tags(source=f"Google GEM-15 {layer} (EGM96)")
     fine = load_geotiff(tif, "EGM96")
-    base = load_copernicus30(south, north, west, east, cache / "copernicus-30")
+    base = _fill_dem(fill, south, north, west, east, cache)
     return CompositeDem(base.height, base.lat0, base.lon0, base.dlat, base.dlon, "EGM96",
-                        f"Google GEM-15 {layer.upper()} inside Copernicus GLO-30", fine=fine)
+                        f"Google GEM-15 {layer.upper()} inside {base.source.split(' (')[0]}", fine=fine)
+
+
+FILL_SOURCES = ("copernicus-30", "srtm-1")
+
+
+def _fill_dem(fill: str, south: float, north: float, west: float, east: float, cache: Path) -> Dem:
+    """The DEM a fine one (GEM-15, lidar) sits in and takes its voids from: Copernicus GLO-30 or SRTM 1"."""
+    if fill == "srtm-1":
+        return load_srtm1(south, north, west, east)
+    if fill == "copernicus-30":
+        return load_copernicus30(south, north, west, east, Path(cache) / "copernicus-30")
+    raise DataError(f"[stack] dem_fill = {fill!r}: one of {', '.join(FILL_SOURCES)}")
 
 
 @dataclass
@@ -445,29 +458,30 @@ LIDAR_MARGIN_DEG = 0.005             # ~500 m of lidar DSM around the area of in
 
 
 def load_lidar(south: float, north: float, west: float, east: float, cache: Path,
-               focus: tuple[float, float, float, float] | None = None) -> Dem:
+               focus: tuple[float, float, float, float] | None = None, fill: str = "copernicus-30") -> Dem:
     """USGS 3DEP lidar top surface (``geometry.lidar``) over ``focus`` (south, north, west, east; default the box)
-    plus a margin, inside Copernicus GLO-30 over the box."""
+    plus a margin, inside ``fill`` (Copernicus GLO-30 or SRTM 1") over the box."""
     from geoeyes.geometry.lidar import lidar_dsm
     s, n, w, e = focus or (south, north, west, east)
     m = LIDAR_MARGIN_DEG
     tif = lidar_dsm((w - m, s - m, e + m, n + m), Path(cache) / "lidar-3dep")
     fine = load_geotiff(tif, "EGM96")
-    base = load_copernicus30(south, north, west, east, Path(cache) / "copernicus-30")
+    base = _fill_dem(fill, south, north, west, east, cache)
     import rasterio
     with rasterio.open(tif) as ds:
         label = ds.tags().get("source", "USGS 3DEP lidar")
     return CompositeDem(base.height, base.lat0, base.lon0, base.dlat, base.dlon, base.datum,
-                        f"{label} inside Copernicus GLO-30", fine=fine)
+                        f"{label} inside {base.source.split(' (')[0]}", fine=fine)
 
 
 def load_dem(source: str | Path | None, south: float, north: float, west: float, east: float,
              datum: str | None = None, cache: Path | None = None,
-             focus: tuple[float, float, float, float] | None = None) -> Dem:
+             focus: tuple[float, float, float, float] | None = None, fill: str = "copernicus-30") -> Dem:
     """``source``: None/'' or ``srtm-1`` -> SNAP's SRTM 1" cache (missing tiles downloaded); ``copernicus-30`` ->
     Copernicus GLO-30 (downloaded into ``cache``, default ``<workspace>/cache/dem``); ``lidar-3dep`` -> a USGS 3DEP
-    lidar DSM over ``focus`` (south, north, west, east: the AOI) inside GLO-30; ``gem-15-dsm`` / ``gem-15-dtm`` ->
-    Google GEM-15 (15 m) over ``focus`` inside GLO-30; a folder -> SRTM tiles there; a file -> GeoTIFF."""
+    lidar DSM over ``focus`` (south, north, west, east: the AOI) inside ``fill``; ``gem-15-dsm`` / ``gem-15-dtm`` ->
+    Google GEM-15 (15 m) over ``focus`` inside ``fill``; a folder -> SRTM tiles there; a file -> GeoTIFF. ``fill``
+    (``[stack] dem_fill``): the DEM around the fine one and in its voids, "copernicus-30" or "srtm-1"."""
     if not source or source == "srtm-1":
         return load_srtm1(south, north, west, east)
     if source in ("copernicus-30", "lidar-3dep", "gem-15-dsm", "gem-15-dtm"):
@@ -475,9 +489,9 @@ def load_dem(source: str | Path | None, south: float, north: float, west: float,
             from geoeyes.config.settings import load_settings
             cache = load_settings().workspace_layout().cache_dir("dem")
         if source == "lidar-3dep":
-            return load_lidar(south, north, west, east, Path(cache), focus)
+            return load_lidar(south, north, west, east, Path(cache), focus, fill=fill)
         if source.startswith("gem-15-"):
-            return load_gem15(south, north, west, east, Path(cache), source[7:], focus)
+            return load_gem15(south, north, west, east, Path(cache), source[7:], focus, fill=fill)
         return load_copernicus30(south, north, west, east, Path(cache) / "copernicus-30")
     p = Path(source)
     if p.is_dir():
