@@ -34,7 +34,9 @@ ENGINE = "geoeyes-product/4"          # /2: timeseries.parquet also carries disp
 _EXTRA = {"vel_los_scn_mm_yr": "vel_scn_mm_yr", "vel_linear_mm_yr": "vel_linear_mm_yr",
           "spectral_diversity": "spectral_diversity", "phase_std_rad": "phase_std_rad",
           # the StaMPS velocity kinds (ps engine), chosen on the map
-          "vel_do_mm_yr": "vel_do_mm_yr", "vel_dao_mm_yr": "vel_dao_mm_yr", "vel_dso_mm_yr": "vel_dso_mm_yr"}
+          "vel_do_mm_yr": "vel_do_mm_yr", "vel_dao_mm_yr": "vel_dao_mm_yr", "vel_dso_mm_yr": "vel_dso_mm_yr",
+          # sbas [sbas] force_points: 1 = written although it fails the masks (type FORCED)
+          "forced": "forced", "mean_coherence": "mean_coherence"}
 
 
 def zero_reference(disp: np.ndarray | None) -> np.ndarray | None:
@@ -208,6 +210,8 @@ def build_product(ps_run: str | Path, products_root: str | Path, *, project: str
                                                                 "vel_scn_mm_yr") if EXTRA_PREFIX + c in p)]
         bad = spatial_outliers(p["lon"].to_numpy(), p["lat"].to_numpy(), [p[c].to_numpy(np.float64) for c in vcols],
                                spatial)
+        if EXTRA_PREFIX + "forced" in p:                    # asked for by place: kept, judged by their coherence
+            bad &= ~(p[EXTRA_PREFIX + "forced"].to_numpy() > 0)
         if bad.any():
             dropped = p.loc[bad, ["point_uid", "lon", "lat", *vcols]].reset_index(drop=True)
             p = p.loc[~bad].reset_index(drop=True)

@@ -253,6 +253,13 @@ class SbasSection(_Section):
     # lon, lat of a stable reference (3 × 3 pixels); None: the median of the most coherent 10 % of pixels, a scene
     # reference that is biased when the deforming area covers much of the scene: set it for real work
     reference: tuple[float, float] | None = None
+    # places that must have a series whatever the masks (surveyed landslides, structures): a GeoJSON file of points
+    # (polygons: their centroid) or [[lon, lat], ...]. The multilooked pixels within force_radius_m of each place
+    # (at least the nearest one, if within 3 × the radius) are inverted and written even when they fail
+    # min_pair_fraction / min_mean_coherence / min_temporal_coherence: type "FORCED", extra_forced = 1, with their
+    # temporal and mean coherence so that the reader can judge them; pixels that pass keep type "SBAS"
+    force_points: str | list[tuple[float, float]] | None = None
+    force_radius_m: float = Field(30.0, ge=0)
 
 
 class PsLiteSection(_Section):
