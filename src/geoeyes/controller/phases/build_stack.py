@@ -24,6 +24,9 @@ FINGERPRINT_ATTR = "build_fingerprint"
 # docs/en/research/resampling-kernel.md)
 STRIPMAP_KERNEL_SENSORS = (Sensor.COSMO_SKYMED, Sensor.CAPELLA, Sensor.ICEYE)
 SIGNATURES_ATTR = "scene_signatures"
+# when the store was last (re)built: a forced rebuild with the same configuration and scenes still writes other
+# data (a geometry / coregistration code change), so the PS step-1 key (ps.runner.stack_identity) includes it
+BUILT_ATTR = "build_completed"
 _DATE_DIR = re.compile(r"^(\d{8})")
 
 
@@ -293,9 +296,11 @@ def reusable(ctx) -> set[date]:
     """Dates of the existing store that an incremental build can copy: the store was built with the same
     reference (master), AOI, DEM and subswaths (its fingerprint, recomputed with the scene signatures it was
     built from, matches) and the raw scene of the date is unchanged. A new reference = another store path:
-    nothing is reused, every date is coregistered again."""
+    nothing is reused, every date is coregistered again. ``run --force build_stack`` reuses nothing either: forcing
+    means a full rebuild (a code change in the geometry or coregistration leaves the fingerprint unchanged, and a
+    copied date keeps the topographic phase of the old geometry)."""
     from geoeyes.io.stack import StackStore
-    if not ctx.cfg.stack.incremental:
+    if not ctx.cfg.stack.incremental or "build_stack" in ctx.cache.get("forced", ()):
         return set()
     st = StackStore(target(ctx)["path"])
     if not st.exists() or not st.has("slc"):
@@ -369,8 +374,10 @@ def run(ctx) -> dict:
         raise
     if prev is not None:
         shutil.rmtree(prev.path)
+    from datetime import UTC, datetime
     st.update_attrs(
-        **{FINGERPRINT_ATTR: fingerprint(ctx), SIGNATURES_ATTR: signatures(ctx)})
+        **{FINGERPRINT_ATTR: fingerprint(ctx), SIGNATURES_ATTR: signatures(ctx),
+           BUILT_ATTR: datetime.now(UTC).isoformat(timespec="seconds")})
     if ctx.track.sensor is not Sensor.SENTINEL1:     # the Stack tab's check (a minute; Sentinel-1 stacks are large)
         try:
             from geoeyes.processing.stack.qc import stack_qc

@@ -167,6 +167,8 @@ def test_incremental_build_reuses_unchanged_dates_only_with_the_same_reference(t
     keep = bs.reusable(p.steps[0].ctx)
     assert keep == {date(2024, 6, 26), date(2024, 7, 2), date(2024, 7, 5), date(2024, 7, 8)}
     assert p.steps[0].reason.endswith("incremental: 4 coregistered date(s) kept")
+    forced = plan(cfg, prj, ws, only=["build_stack"], force=["build_stack"]).steps[0].ctx
+    assert bs.reusable(forced) == set()                                         # --force: a full rebuild
     (raw / "20240702" / "product.tif").write_bytes(b"x")                        # the reference changed
     assert bs.reusable(plan(cfg, prj, ws, only=["build_stack"]).steps[0].ctx) == set()
     cfg2, prj, ws = project(tmp_path, network={"reference": "2024-07-05"})      # other master: other store
