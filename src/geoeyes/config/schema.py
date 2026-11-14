@@ -174,6 +174,10 @@ class StackSection(_Section):
     # Tenerife ICEYE (1.7 km relief, up to 0.47 lines/km): mean coherence +0.002 only, lower slopes -0.008, so off
     # by default; the azimuth misregistration of a few tenths of a pixel costs little coherence at ICEYE resolution
     coreg_model: Literal["constant", "terrain"] = "constant"
+    # complex oversampling of the correlation tiles before amplitude detection (stripmap residual offset). 1 = amplitude
+    # as sampled; 2 removes a whole-pixel bias seen on synthetic speckle sampled at 1.25x (up to 0.15 px). Hanoi CSK
+    # (2026-11-14): <= 0.025 px left on every date with 1 after two passes, no coherence change, so 1 by default
+    coreg_oversample: int = Field(1, ge=1, le=4)
     # interpolation of the secondaries after the carrier is removed (stripmap builder: CSK, Capella, ICEYE; TOPS
     # still the spline): cubic B-spline or Lanczos (windowed sinc, 2 x radius taps per axis). Simulated on CSK
     # (docs/en/research/resampling-kernel.md): coherence loss 2e-3 (spline), 7e-4 (Lanczos 4), 6e-6 (Lanczos 8)

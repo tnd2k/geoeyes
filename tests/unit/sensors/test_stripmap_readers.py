@@ -72,3 +72,26 @@ def test_residual_offset_recovers_known_shift():
     sec = nd_shift(amp, (0.6, -0.3), order=3).astype(np.complex64)       # content moved by +0.6 / -0.3
     dl, ds, n = residual_offset(ref, sec, tile=128)
     assert n >= 4 and abs(dl - 0.6) < 0.06 and abs(ds + 0.3) < 0.06
+
+
+def _speckle(shape=(512, 512), seed=0, keep=0.8):
+    """Complex speckle sampled like an SLC (spectrum over ``keep`` of each axis: 1.25x oversampled)."""
+    rng = np.random.default_rng(seed)
+    f = np.fft.fft2(rng.standard_normal(shape) + 1j * rng.standard_normal(shape))
+    fy, fx = np.abs(np.fft.fftfreq(shape[0]))[:, None], np.abs(np.fft.fftfreq(shape[1]))[None, :]
+    f[(fy > keep / 2) | (fx > keep / 2)] = 0
+    return np.fft.ifft2(f).astype(np.complex64)
+
+
+@pytest.mark.parametrize("d", [(0.4, 0.0), (-0.35, 1.6)])
+def test_residual_offset_unbiased_on_slc_sampled_speckle(d):
+    """Amplitude detected at 1.25x sampling pulls the offset toward whole pixels (0.4 px read as 0.25 px; default
+    oversample = 1); ``[stack] coreg_oversample = 2`` removes it."""
+    from geoeyes.processing.stack.native.stripmap import residual_offset
+    ref = _speckle()
+    fy, fx = np.fft.fftfreq(512)[:, None], np.fft.fftfreq(512)[None, :]
+    sec = np.fft.ifft2(np.fft.fft2(ref) * np.exp(-2j * np.pi * (fy * d[0] + fx * d[1]))).astype(np.complex64)
+    dl, ds, n = residual_offset(ref, sec, oversample=2)
+    assert n >= 4 and abs(dl - d[0]) < 0.03 and abs(ds - d[1]) < 0.03
+    biased, _, _ = residual_offset(ref, sec)
+    assert abs(biased - d[0]) > 0.1

@@ -282,6 +282,8 @@ def _fingerprint(ctx, sigs: dict[str, str]) -> str:
         p["dem_fill"] = ctx.cfg.stack.dem_fill       # the GLO-30 fill (the only one before the option) keeps it
     if ctx.cfg.stack.coreg_model != "constant":      # stacks built before the option keep their fingerprint
         p["coreg_model"] = ctx.cfg.stack.coreg_model
+    if ctx.cfg.stack.coreg_oversample != 1 and ctx.track.sensor in STRIPMAP_KERNEL_SENSORS:   # default: unchanged
+        p["coreg_oversample"] = ctx.cfg.stack.coreg_oversample
     if ctx.cfg.stack.resample_kernel != "spline" and ctx.track.sensor in STRIPMAP_KERNEL_SENSORS:
         p["resample"] = [ctx.cfg.stack.resample_kernel, ctx.cfg.stack.resample_radius]
     if ctx.track.sensor is Sensor.UMBRA:              # a coregistration change of the SICD engine rebuilds its stacks
@@ -472,7 +474,8 @@ def _build(ctx, t, dem, aoi, out, prev, keep):
                         f"is declared {ctx.track.direction.value}: check [[tracks]] direction or the scene folders")
     return build_stripmap_stack(scenes, t["reference"], dem, out, aoi=aoi, track_id=ctx.track_id, overwrite=True,
                                 previous=prev, reuse_dates=keep, coreg_model=ctx.cfg.stack.coreg_model,
-                                kernel=ctx.cfg.stack.resample_kernel, radius=ctx.cfg.stack.resample_radius)
+                                kernel=ctx.cfg.stack.resample_kernel, radius=ctx.cfg.stack.resample_radius,
+                                oversample=ctx.cfg.stack.coreg_oversample)
 
 
 def outputs_exist(ctx) -> bool:

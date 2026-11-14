@@ -69,19 +69,50 @@ def resample(sec: Scene, off: tops.Offsets, *, pad: int = 8, kernel: str = "spli
 _resample = resample
 
 
-def residual_offset(ref: np.ndarray, sec: np.ndarray, *, tile: int = 256,
-                    upsample: int = 20) -> tuple[float, float, int]:
-    """Median sub-pixel shift (lines, samples) of ``sec`` relative to ``ref`` from amplitude
-    phase-correlation on tiles; returns (dl, ds, n_tiles used)."""
+COREG_OVERSAMPLE = 1
+
+
+def detected(tile: np.ndarray, oversample: int = COREG_OVERSAMPLE) -> np.ndarray:
+    """Amplitude of a complex tile after ``oversample``-x band-limited (FFT zero-padding) interpolation of the complex
+    data. Detecting at the original sampling aliases the amplitude spectrum (|z| is about twice as wide as z): on
+    synthetic speckle sampled at 1.25x the phase correlation is pulled toward whole pixels by up to 0.15 px (0.4 px
+    read as 0.25 px); 2x complex oversampling removes the bias (as GAMMA offset_pwr / ISCE ampcor). On the Hanoi CSK
+    stack (2026-11-14) the 2x estimator found <= 0.025 px left on every date after the default two passes and no
+    coherence change, so the default stays 1 (amplitude as sampled); 2 for coarsely sampled data.
+    A real tile (already an amplitude) is returned as is."""
+    if not np.iscomplexobj(tile):
+        return np.abs(tile)
+    if oversample <= 1:
+        return np.abs(tile)
+    ny, nx = tile.shape
+    spec = np.fft.fftshift(np.fft.fft2(tile))
+    pad = np.zeros((ny * oversample, nx * oversample), np.complex128)
+    y0, x0 = (ny * oversample - ny) // 2, (nx * oversample - nx) // 2
+    pad[y0:y0 + ny, x0:x0 + nx] = spec
+    return np.abs(np.fft.ifft2(np.fft.ifftshift(pad))).astype(np.float32)
+
+
+def _tile_shift(ta: np.ndarray, tb: np.ndarray, oversample: int, upsample: int) -> tuple[np.ndarray, float]:
+    """(shift in original pixels, error) of tile ``tb`` relative to ``ta`` (phase_cross_correlation convention)."""
     from skimage.registration import phase_cross_correlation
-    a, b = np.abs(ref), np.abs(sec)
+    k = max(int(oversample), 1) if np.iscomplexobj(ta) else 1
+    s, err, _ = phase_cross_correlation(detected(ta, k), detected(tb, k), upsample_factor=upsample, normalization=None)
+    return np.asarray(s, float) / k, float(err)
+
+
+def residual_offset(ref: np.ndarray, sec: np.ndarray, *, tile: int = 256, upsample: int = 20,
+                    oversample: int = COREG_OVERSAMPLE) -> tuple[float, float, int]:
+    """Median sub-pixel shift (lines, samples) of ``sec`` relative to ``ref`` from amplitude phase-correlation on
+    tiles (complex tiles detected after ``oversample``-x complex oversampling, ``detected``); returns
+    (dl, ds, n_tiles used)."""
+    a, b = ref, sec
     shifts = []
     for r in range(0, a.shape[0] - tile + 1, tile // 2):
         for c in range(0, a.shape[1] - tile + 1, tile // 2):
             ta, tb = a[r:r + tile, c:c + tile], b[r:r + tile, c:c + tile]
-            if (tb == 0).mean() > 0.05:
+            if (np.abs(tb) == 0).mean() > 0.05:
                 continue
-            s, err, _ = phase_cross_correlation(ta, tb, upsample_factor=upsample, normalization=None)
+            s, err = _tile_shift(ta, tb, oversample, upsample)
             if err < 0.9:
                 shifts.append(s)
     if len(shifts) < 4:
@@ -111,23 +142,22 @@ class OffsetModel:
 
 
 def residual_model(ref: np.ndarray, sec: np.ndarray, h: np.ndarray, *, tile: int = 128, step: int = 96,
-                   upsample: int = 50, max_err: float = 0.85) -> OffsetModel | None:
+                   upsample: int = 50, max_err: float = 0.85, oversample: int = COREG_OVERSAMPLE) -> OffsetModel | None:
     """Terrain-dependent residual offsets of ``sec`` relative to ``ref`` (same window, ``h`` the DEM height (m)
     of every pixel). Commercial X-band SLCs (ICEYE) coregistered from their orbits keep an azimuth offset that
     grows with the terrain height (Tenerife 2026-02: up to 0.47 lines per km of relief, 0.3 lines scatter over the
     volcano with one constant): a constant leaves part of each slope misregistered. Tiles of amplitude
     phase-correlation, then a robust least-squares plane in (height, line, sample) per axis. None when fewer
-    than 12 tiles correlate."""
-    from skimage.registration import phase_cross_correlation
-    a, b = np.abs(ref), np.abs(sec)
+    than 12 tiles correlate. Complex tiles are detected after ``oversample``-x oversampling (``detected``)."""
+    a, b = ref, sec
     ny, nx = a.shape
     rows = []
     for r in range(0, ny - tile + 1, step):
         for c in range(0, nx - tile + 1, step):
             ta, tb = a[r:r + tile, c:c + tile], b[r:r + tile, c:c + tile]
-            if (tb == 0).mean() > 0.05 or (ta == 0).mean() > 0.05:
+            if (np.abs(tb) == 0).mean() > 0.05 or (np.abs(ta) == 0).mean() > 0.05:
                 continue
-            s, err, _ = phase_cross_correlation(ta, tb, upsample_factor=upsample, normalization=None)
+            s, err = _tile_shift(ta, tb, oversample, upsample)
             if err < max_err:
                 hh = h[r:r + tile, c:c + tile]
                 # sec content sits at -s (phase_cross_correlation registers tb onto ta)
@@ -214,7 +244,8 @@ def build_stripmap_stack(scenes: dict[date, Scene], reference: date, dem: Dem, o
                          geo_step: tuple[int, int] | None = None, geo_spacing_m: float = 15.0,
                          max_residual_iter: int = 2, previous: StackStore | None = None,
                          reuse_dates: set[date] | None = None, coreg_model: str = "constant",
-                         kernel: str = "spline", radius: int = 8) -> StackStore:
+                         kernel: str = "spline", radius: int = 8,
+                         oversample: int = COREG_OVERSAMPLE) -> StackStore:
     """``geo_step`` (lines, samples) of the geometry grid; by default ~``geo_spacing_m`` on the ground
     (half an SRTM/Copernicus 30 m cell): the geometric phase must follow the DEM detail, which matters
     for small height ambiguities (X-band, long baselines).
@@ -225,7 +256,9 @@ def build_stripmap_stack(scenes: dict[date, Scene], reference: date, dem: Dem, o
     ``coreg_model``: the residual offset left by the orbits, ``constant`` (one shift per secondary) or
     ``terrain`` (``residual_model``: a plane in height, line and sample per secondary).
 
-    ``kernel`` / ``radius``: interpolation of the secondaries (``common.interpolate``: ``spline`` | ``lanczos``)."""
+    ``kernel`` / ``radius``: interpolation of the secondaries (``common.interpolate``: ``spline`` | ``lanczos``).
+
+    ``oversample``: complex oversampling of the correlation tiles before detection (``detected``; 1 = as sampled)."""
     if coreg_model not in COREG_MODELS:
         raise DataError(f"coreg_model {coreg_model!r}: {' | '.join(COREG_MODELS)}")
     if kernel not in common.KERNELS:
@@ -261,7 +294,7 @@ def build_stripmap_stack(scenes: dict[date, Scene], reference: date, dem: Dem, o
              "range_pixel_spacing_m": rg.range_pixel_spacing, "azimuth_pixel_spacing_m": rg.azimuth_pixel_spacing,
              "heading_deg": rg.heading_deg, "pass_direction": rg.pass_direction, "look_side": rg.look_side,
              "engine": ENGINE, "crop_rows": [y0, y1], "crop_samples": [x0, x1], "dem": dem.source,
-             "coreg_model": coreg_model,
+             "coreg_model": coreg_model, "coreg_oversample": int(oversample),
              "scenes": {str(d): scenes[d].grid.scene_id for d in dates},
              "sensing_mid_utc": {str(d): scenes[d].grid.sensing_mid.isoformat() for d in dates},
              "slc_convention": "flattened: interferogram = slc[ref] * conj(slc[k])",
@@ -303,7 +336,7 @@ def build_stripmap_stack(scenes: dict[date, Scene], reference: date, dem: Dem, o
             if coreg_model == "terrain":
                 acc = np.zeros(8)
                 for _ in range(max_residual_iter):
-                    m = residual_model(ref_slc, res, h_win)
+                    m = residual_model(ref_slc, res, h_win, oversample=oversample)
                     if m is None:
                         log.warning("%s: too few correlating tiles for the terrain model, constant offset", d)
                         break
@@ -322,7 +355,7 @@ def build_stripmap_stack(scenes: dict[date, Scene], reference: date, dem: Dem, o
                 log.info("%s: terrain coregistration %+.3f lines/km, %+.3f samples/km of height", d, acc[1], acc[5])
             else:
                 for _ in range(max_residual_iter):
-                    dl, ds, n_tiles = residual_offset(ref_slc, res)
+                    dl, ds, n_tiles = residual_offset(ref_slc, res, oversample=oversample)
                     if abs(dl) < 0.01 and abs(ds) < 0.01:
                         break
                     off.az_shift += dl
