@@ -72,6 +72,8 @@ DEFAULTS: dict[str, Any] = {
     # area for "auto" (the trend plane is fitted there). ramp_auto_allow_planar: "y" lets "auto" remove a trend that
     # passes the halves test without a stable area (a planar deformation field passes it too: off by default)
     "scla_deramp": "n", "deramp_non_defo": None, "ramp_auto_allow_planar": "n",
+    # subtr_tropo: "y" (linear / weather APS removed: pass 2 and the velocity) | "n" | "auto" (decided after pass 1
+    # from relief, leak of the motion into the APS and benefit; steps/aps_auto.py, docs/en/research/aps-selection.md)
     "scn_time_win": 365, "scn_wavelength": 100, "subtr_tropo": "y",
     # SCN temporal low-pass: "linear" (local linear fit, keeps the deformation trend out of the noise) or "mean"
     # (StaMPS ps_scn_filt; leaks the trend into the SCN at the series ends and in series shorter than the window)
@@ -210,6 +212,19 @@ class EngineParams:
     deramp_non_defo: tuple | None = None   # lon/lat polygon of the stable area for "auto"
     deramp_allow_planar: bool = False      # "auto": remove a planar trend without a stable area
     geolocate: str = "local"               # geolocate_dem_error: local | full | off
+    aps_auto: bool = False                 # subtr_tropo = "auto": decided after pass 1 (two_pass is then True)
+
+
+def tropo_mode(v) -> str:
+    """``subtr_tropo``: "auto", "y" or "n" (yes/no spellings accepted)."""
+    s = str(v).strip().lower()
+    if s == "auto":
+        return "auto"
+    if _yes(s):
+        return "y"
+    if s in ("n", "no", "0", "false", "off", "none", ""):
+        return "n"
+    raise ValueError(f"[ps] subtr_tropo = {v!r}: expected \"y\", \"n\" or \"auto\"")
 
 
 def _polygon(v) -> tuple | None:
@@ -294,7 +309,8 @@ def engine_params(table: dict[str, Any] | None, *, wavelength: float, rho: float
             patch_cycles=_patch_mode(pm) in ("y", "both") and not _yes(pm["legacy_quirks"]),
             patch_cycles_min_ifg=int(pm["unwrap_patch_cycles_min_ifg"]),
             patch_edges=_patch_mode(pm) in ("spatial", "both") and not _yes(pm["legacy_quirks"])),
-        scla_deramp=deramp_on, two_pass=_yes(pm["subtr_tropo"]),
+        scla_deramp=deramp_on, two_pass=tropo_mode(pm["subtr_tropo"]) != "n",
+        aps_auto=tropo_mode(pm["subtr_tropo"]) == "auto",
         scn_time_win=float(pm["scn_time_win"]), scn_wavelength=float(pm["scn_wavelength"]),
         # the legacy engine (parity) has the StaMPS weighted mean
         scn_time_fit="mean" if _yes(pm["legacy_quirks"]) else str(pm["scn_time_fit"]),
