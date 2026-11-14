@@ -30,6 +30,7 @@ class Sensor(StrEnum):
     ICEYE = "iceye"
     UMBRA = "umbra"
     ALOS = "alos"
+    NISAR = "nisar"                 # L band, GSLC (geocoded SLC) from ASF; track = NISAR track number
 
 
 class Method(StrEnum):

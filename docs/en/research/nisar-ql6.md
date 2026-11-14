@@ -42,3 +42,26 @@ By Q2 class, 12 d: slopes seen by neither C-band track 0.33 (S1 0.24), gentle gr
 slopes fall to 0.21–0.25 while the sites stay 0.33–0.55 (bare cuts keep L-band coherence, forest less so).
 **4 of 6 sites pass → go for N1.** Limits: four months of data in the rainy season; coherence is not yet a
 displacement (ionosphere at 20° N, phase bias of short pairs to be checked); the sites are located to ~10 m.
+
+## N1 status (2026-11-15)
+
+Code: `sensors/nisar` (`gslc.py` reader / AOI subset / ASF search, `remote.py` HTTP range reads, `acquire.py`),
+`processing/stack/native/gslc_stack.py` (no coregistration; kh, B⊥, incidence and slant range from the orbits with
+the `common` functions), sensor `nisar` + preset, the acquire and build_stack phases. Project `ql6_nisar`
+(desc 76 frame 78): 11 dates subset from ASF in 15 min (~1 min each), stack in 27 s.
+
+- **Phase convention:** on the clean pair 2026-08-30 / 09-11 the GSLC interferogram equals the NISAR GUNW
+  (|⟨ours·conj(gunw)⟩| 0.87, conjugate 0.14). The physical sign (range increase → positive phase, ISCE3) still to
+  be confirmed on a known motion.
+- **Damaged date:** the provisional GSLC (CRID P05023) has `rfiMitigationApplied = False`; 2026-10-05 loses
+  coherence in both pairs with it (0.16 / 0.17 against 0.28–0.62 elsewhere) while the GUNW of the same pair (from
+  the RFI-mitigated RSLC) has 0.5. New test in the builder (`corrupt_dates`): a date is left out when the pair over
+  it is more coherent than both pairs with it by > 0.1 (recorded in the stack attribute `dates_left_out`).
+- **PSDS (10 dates, product v1):** 1,281,950 points, 268,412 DS (S1 desc: 2,175 DS). 30 m cells with a point on
+  the slopes C band does not see: 99 % (S1 59 %). Points within 30 m of the sites: 22–55 (S1 0–29); Km141+200 is
+  outside the window.
+- **Not yet a measurement:** the series are dominated by a common ±20–40 mm signal shared by the sites and their
+  surroundings (ionosphere: the GUNW shows several fringes over the window); temporal coherence (0.98) is not
+  meaningful with 10 dates; the SCLA DEM error is poorly determined at B⊥ −2..+62 m.
+- **Next:** split-spectrum ionosphere from frequency B (5 MHz) in the stack; the dates from 2026-10-21 (validated,
+  RFI-mitigated) and the reprocessed first year as they come; the asc tracks 54 / 155.

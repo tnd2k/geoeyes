@@ -201,7 +201,8 @@ def problem(ctx) -> str | None:
     from geoeyes.geometry.corridor import problem as corridor_problem
     if p := corridor_problem(ctx.cfg, ctx.project.root):
         return p
-    if ctx.track.sensor not in (Sensor.SENTINEL1, Sensor.CAPELLA, Sensor.COSMO_SKYMED, Sensor.ICEYE, Sensor.UMBRA):
+    if ctx.track.sensor not in (Sensor.SENTINEL1, Sensor.CAPELLA, Sensor.COSMO_SKYMED, Sensor.ICEYE, Sensor.UMBRA,
+                                Sensor.NISAR):
         return f"no native stack builder for {ctx.track.sensor.value} yet"
     return None
 
@@ -453,6 +454,12 @@ def _build(ctx, t, dem, aoi, out, prev, keep):
                             f"track is declared {ctx.track.direction.value}: check [[tracks]] direction")
         return build_sicd_stack(sicd_scenes, t["reference"], dem, out, aoi=aoi, track_id=ctx.track_id,
                                 overwrite=True, sensor="umbra", previous=prev, reuse_dates=keep)
+    if ctx.track.sensor is Sensor.NISAR:             # geocoded SLCs on the frame grid: no coregistration
+        from geoeyes.processing.stack.native.gslc_stack import build_gslc_stack
+        from geoeyes.sensors.nisar.acquire import scene_file
+        files = {d: scene_file(p) for d, p in t["scenes"].items()}
+        return build_gslc_stack(files, t["reference"], dem, out, aoi=aoi, track_id=ctx.track_id,
+                                stack_id=t["stack_id"], overwrite=True)
     from geoeyes.processing.stack.native.stripmap import Scene, build_stripmap_stack
     scenes = {}
     for d, p in t["scenes"].items():

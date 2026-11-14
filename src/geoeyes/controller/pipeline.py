@@ -136,7 +136,7 @@ class PhaseLinking(Phase):
         if ctx.track.sensor is not Sensor.SENTINEL1:
             try:
                 from geoeyes.processing.stack.qc import stack_qc
-                s = stack_qc(_store(ctx))
+                s = stack_qc(_store(ctx).path)               # the store's folder (stack_qc takes a path)
                 log.info("stack check after phase linking: linked coherence %s",
                          "/".join(f"{r.get('coherence_linked_mean', float('nan')):.2f}" for r in s["dates"]
                                   if not r["reference"]))

@@ -42,3 +42,25 @@ Theo lớp Q2, 12 ngày: sườn không track C nào thấy 0,33 (S1 0,24), đ�
 0,21–0,25 trong khi các điểm giữ 0,33–0,55 (taluy trơ giữ coherence băng L, rừng kém hơn).
 **4/6 điểm đạt → làm tiếp N1.** Giới hạn: bốn tháng dữ liệu trong mùa mưa; coherence chưa phải dịch chuyển (tầng
 điện ly ở 20° N, sai lệch pha của cặp ngắn cần kiểm tra); vị trí điểm chính xác ~10 m.
+
+## Trạng thái N1 (2026-11-15)
+
+Code: `sensors/nisar` (`gslc.py` đọc / cắt AOI / tìm trên ASF, `remote.py` đọc HTTP range, `acquire.py`),
+`processing/stack/native/gslc_stack.py` (không coregistration; kh, B⊥, góc tới, slant range từ quỹ đạo bằng các
+hàm `common`), sensor `nisar` + preset, các phase acquire và build_stack. Project `ql6_nisar` (desc 76 frame 78):
+11 ngày cắt từ ASF trong 15 phút (~1 phút mỗi ngày), stack 27 giây.
+
+- **Quy ước pha:** trên cặp sạch 2026-08-30 / 09-11, interferogram từ GSLC trùng GUNW của NISAR
+  (|⟨ours·conj(gunw)⟩| 0,87, liên hợp 0,14). Dấu vật lý (range tăng → pha dương, ISCE3) còn cần xác nhận trên
+  một chuyển động đã biết.
+- **Ngày hỏng:** GSLC provisional (CRID P05023) có `rfiMitigationApplied = False`; ngày 2026-10-05 mất coherence ở
+  cả hai cặp chứa nó (0,16 / 0,17 so với 0,28–0,62 ở các cặp khác) trong khi GUNW cùng cặp (từ RSLC đã lọc RFI) đạt
+  0,5. Kiểm tra mới trong bộ dựng (`corrupt_dates`): loại ngày khi cặp bắc qua nó kết hợp tốt hơn cả hai cặp chứa nó
+  > 0,1 (ghi trong thuộc tính stack `dates_left_out`).
+- **PSDS (10 ngày, product v1):** 1.281.950 điểm, 268.412 DS (S1 desc: 2.175 DS). Ô 30 m có điểm trên các sườn
+  C-band không thấy: 99 % (S1 59 %). Điểm trong 30 m quanh các vị trí: 22–55 (S1 0–29); Km141+200 nằm ngoài cửa sổ.
+- **Chưa phải số đo:** chuỗi bị chi phối bởi tín hiệu chung ±20–40 mm ở cả vị trí lẫn xung quanh (tầng điện ly:
+  GUNW cho thấy vài vân trên cửa sổ); temporal coherence (0,98) không có ý nghĩa với 10 ngày; sai số DEM của SCLA
+  gần như không xác định được với B⊥ −2..+62 m.
+- **Tiếp theo:** tầng điện ly split-spectrum từ frequency B (5 MHz) trong stack; các ngày từ 2026-10-21 (đã kiểm
+  định, đã lọc RFI) và năm đầu xử lý lại khi có; các track asc 54 / 155.

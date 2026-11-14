@@ -1,0 +1,23 @@
+# NISAR L band defaults (GSLC: geocoded SLC on the frame's UTM grid, frequency A 10 m east x 5 m north in the
+# 20+5 MHz mode; 12-day repeat). The stack rows are north-south (5 m), the columns east-west (10 m).
+[network]
+max_perp_m = 1000.0                # L band: critical baseline ~ tens of km; the NISAR orbit tube is ~±350 m
+
+[stack]
+geometry = "map"                   # geocoded products: no coregistration (stack.native.gslc_stack)
+dem = "copernicus-30"              # the DEM NISAR flattens with (Copernicus GLO-30)
+
+[acquire]
+max_per_month = 0                  # every date: a 12-day repeat gives few dates a year
+
+[phase_linking]
+half_window = [5, 3]               # (rows, columns): 11 x 7 px = 55 m x 70 m on the ground
+
+[ps]
+# L band (λ 24.4 cm): 4.3 x less phase per mm than C band; the APS decided from the data
+subtr_tropo = "auto"
+# the NISAR orbit tube is narrow (QL6 desc 76, 2026: B⊥ -2..+62 m, height of ambiguity ~1 km): "auto" (HoA / 4)
+# would allow ±275 m; the engine default 20 m is kept explicitly (GLO-30, the DEM of the flattening). The SCLA
+# DEM error of step 7 is not bound by it and is poorly determined at such baselines (p16..p84 ±270 m on QL6)
+max_topo_err = 20
+geolocate_dem_error = "off"
