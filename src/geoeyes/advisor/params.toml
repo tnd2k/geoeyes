@@ -152,9 +152,22 @@ risk = """Both are surface models (roofs, trees). The DEM error of each point is
 choice matters most for geocoding and steep slopes."""
 risk_vi = """Cả hai đều là mô hình bề mặt (mái nhà, cây). Sai số DEM của từng điểm vẫn được ước lượng ở bước 2, nên \
 lựa chọn quan trọng nhất cho geocode và sườn dốc."""
-typical = "srtm-1 in flat deltas; copernicus-30 on mountains and landslide slopes."
-typical_vi = "srtm-1 ở đồng bằng; copernicus-30 ở vùng núi và sườn trượt lở."
-related = ["ps.max_topo_err"]
+typical = "Sentinel-1: srtm-1 (copernicus-30 on mountains). COSMO-SkyMed preset: gem-15-dsm (Hanoi: fit 4.08 -> 3.35 mm, cycle flips 207 -> 59 vs SRTM)."
+typical_vi = "Sentinel-1: srtm-1 (copernicus-30 ở vùng núi). Preset COSMO-SkyMed: gem-15-dsm (Hà Nội: fit 4,08 -> 3,35 mm, nhảy chu kỳ 207 -> 59 so với SRTM)."
+related = ["ps.max_topo_err", "stack.dem_fill"]
+
+[stack.dem_fill]
+help = "The DEM around gem-15-* / lidar-3dep and in their voids: copernicus-30 or srtm-1"
+help_vi = "DEM bao quanh gem-15-* / lidar-3dep và lấp các ô trống của chúng: copernicus-30 hoặc srtm-1"
+use = """GEM-15 masks water (plus 9 m), snow and low-texture ground; those cells, the margin around the area and \
+countries GEM-15 does not cover take their heights from this DEM."""
+use_vi = """GEM-15 bỏ trống mặt nước (thêm 9 m), tuyết và nền ít kết cấu; các ô đó, phần rìa quanh vùng xử lý và các \
+nước GEM-15 không phủ lấy độ cao từ DEM này."""
+risk = "Small: the filled cells are mostly water, where there are no points."
+risk_vi = "Nhỏ: các ô được lấp chủ yếu là mặt nước, nơi không có điểm."
+typical = "copernicus-30."
+typical_vi = "copernicus-30."
+related = ["stack.dem"]
 
 [stack.esd]
 help = "Enhanced spectral diversity (Sentinel-1 azimuth fine coregistration)"

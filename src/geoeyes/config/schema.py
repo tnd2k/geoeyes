@@ -150,6 +150,8 @@ class StackSection(_Section):
     dem: str = "srtm-1"         # srtm-1 | copernicus-30 (both downloaded when missing) | lidar-3dep (USGS lidar DSM
                                 # over the AOI, US only) | gem-15-dsm / gem-15-dtm (Google 15 m over the AOI, inside
                                 # GLO-30) | folder of .hgt | GeoTIFF
+    # the DEM around gem-15-* / lidar-3dep and in their voids (water, low texture; GEM-15 also outside its coverage)
+    dem_fill: Literal["copernicus-30", "srtm-1"] = "copernicus-30"
     esd: bool = True
     multilook: tuple[int, int] = (1, 1)
     merge_subswaths: bool = False

@@ -43,6 +43,32 @@ def test_box_copy_and_voids_filled_from_glo30(tmp_path, monkeypatch):
 
 def test_load_dem_dispatches_gem15(monkeypatch, tmp_path):
     called = {}
-    monkeypatch.setattr(dm, "load_gem15", lambda s, n, w, e, cache, layer, focus=None: called.update(layer=layer, focus=focus))
+    monkeypatch.setattr(dm, "load_gem15", lambda s, n, w, e, cache, layer, focus=None, fill="copernicus-30":
+                        called.update(layer=layer, focus=focus, fill=fill))
     dm.load_dem("gem-15-dtm", 20.6, 20.8, 105.0, 105.2, cache=tmp_path, focus=(20.64, 20.74, 105.0, 105.16))
-    assert called == {"layer": "dtm", "focus": (20.64, 20.74, 105.0, 105.16)}
+    assert called == {"layer": "dtm", "focus": (20.64, 20.74, 105.0, 105.16), "fill": "copernicus-30"}
+    dm.load_dem("gem-15-dsm", 20.6, 20.8, 105.0, 105.2, cache=tmp_path, fill="srtm-1")
+    assert called["fill"] == "srtm-1"
+
+
+def test_voids_filled_from_srtm(tmp_path, monkeypatch):
+    items = [{"id": "gem-15_w105s21", "bbox": [105.0, 21.0, 106.0, 22.0], "dsm": "https://x/dsm.tif",
+              "dtm": "https://x/dtm.tif"}]
+    monkeypatch.setattr(dm, "_gem15_items", lambda group, cache: items)
+    monkeypatch.setattr(dm, "_gem15_window", lambda url, s, n, w, e: np.full(
+        (int(round((n - s) / dm.GEM15_STEP)), int(round((e - w) / dm.GEM15_STEP))), np.nan, np.float32))
+    srtm = dm.Dem(np.full((40, 40), 11.0, np.float32), 21.10, 105.80, 0.0025, 0.0025, "EGM96", "SRTM 1\" (stub)")
+    monkeypatch.setattr(dm, "load_srtm1", lambda s, n, w, e: srtm)
+    monkeypatch.setattr(dm, "load_copernicus30", lambda *a, **k: (_ for _ in ()).throw(AssertionError("GLO-30")))
+    d = dm.load_gem15(21.04, 21.09, 105.80, 105.86, tmp_path, "dsm", fill="srtm-1")
+    assert float(d.orthometric(21.06, 105.83)) == 11.0 and "inside SRTM 1\"" in d.source
+
+
+def test_csk_preset_defaults_to_gem15_s1_keeps_srtm():
+    from geoeyes.config.loader import load_dict
+    base = {"schema": "geoeyes.project/1", "project": {"name": "x", "method": "psi"},
+            "aoi": {"bbox": [105.8, 21.0, 105.9, 21.1]}}
+    csk = load_dict({**base, "tracks": [{"sensor": "cosmo_skymed", "direction": "ascending"}]})
+    s1 = load_dict({**base, "tracks": [{"sensor": "sentinel1", "direction": "ascending", "relative_orbit": 18}]})
+    assert (csk.stack.dem, csk.stack.dem_fill) == ("gem-15-dsm", "copernicus-30")
+    assert s1.stack.dem == "srtm-1"
