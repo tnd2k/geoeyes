@@ -524,7 +524,9 @@ export function Project({ name, tab = "pipeline" }: { name: string; tab?: string
                 disabled={run.isPending || starting}
                 title={skip.length ? t("Skipped: {list}", { list: skip.join(", ") }) : undefined}
               >
-                {run.isPending || starting ? t("Starting…") : skip.length ? `▶ ${t("Run")} (${t("{n} skipped", { n: skip.length })})` : `▶ ${t("Run")}`}
+                {run.isPending || starting
+                  ? t("Starting…")
+                  : `▶ ${p.tracks.length > 1 ? t("Run all tracks") : t("Run")}${skip.length ? ` (${t("{n} skipped", { n: skip.length })})` : ""}`}
               </Button>
             )}
           </div>
@@ -573,28 +575,40 @@ export function Project({ name, tab = "pipeline" }: { name: string; tab?: string
                 )}
               </Panel>
             )}
-            {p.tracks.map((t) => (
-              <div key={t.track_id}>
+            {p.tracks.map((tk) => (
+              <div key={tk.track_id}>
                 <div className="mb-2.5 flex items-center gap-2 text-[13px]">
-                  <span className="font-mono text-ink-2">{t.track_id}</span>
+                  <span className="font-mono text-ink-2">{tk.track_id}</span>
+                  {p.tracks.length > 1 && !p.running && (
+                    // one track at a time: the header button runs every track of the project
+                    <button
+                      type="button"
+                      className="rounded-md border border-line px-2 py-0.5 text-[12px] text-ink-2 hover:bg-chip disabled:opacity-50"
+                      disabled={run.isPending || starting}
+                      title={t("Run only this track ({track}); the other tracks stay as they are", { track: tk.track_id })}
+                      onClick={() => run.mutate({ ...runBody(), tracks: [tk.track_id] })}
+                    >
+                      ▶ {t("Run {track}", { track: tk.track_id })}
+                    </button>
+                  )}
                 </div>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
                   {PHASES.map((ph) => (
                     <PhaseCard
                       key={ph.name}
-                      tr={t}
+                      tr={tk}
                       phase={ph}
-                      step={plan.data?.steps.find((s) => s.track === t.track_id && s.phase === ph.name)}
-                      progress={progress[`${t.track_id}/${ph.name}`] ?? null}
-                      onMenu={(x, y) => setMenu({ x, y, track: t.track_id, phase: ph.name, label: ph.label })}
-                      skipped={skip.includes(`${t.track_id}/${ph.name}`)}
-                      onSkip={(on) => setSkip(`${t.track_id}/${ph.name}`, on)}
+                      step={plan.data?.steps.find((s) => s.track === tk.track_id && s.phase === ph.name)}
+                      progress={progress[`${tk.track_id}/${ph.name}`] ?? null}
+                      onMenu={(x, y) => setMenu({ x, y, track: tk.track_id, phase: ph.name, label: ph.label })}
+                      skipped={skip.includes(`${tk.track_id}/${ph.name}`)}
+                      onSkip={(on) => setSkip(`${tk.track_id}/${ph.name}`, on)}
                     >
-                      {ph.name === "ps" && p.method !== "ps_lite" && psSteps.data?.[t.track_id] && (
+                      {ph.name === "ps" && p.method !== "ps_lite" && psSteps.data?.[tk.track_id] && (
                         <PsSteps
-                          steps={psSteps.data[t.track_id]}
-                          running={t.phases.ps?.status === "running" ? Math.min(8, Math.max(1, Math.round((progress[`${t.track_id}/ps`] ?? 0) * 9))) : null}
-                          done={t.phases.ps?.status === "done" ? new Date(t.phases.ps.updated ?? "").toLocaleString("en-GB") : undefined}
+                          steps={psSteps.data[tk.track_id]}
+                          running={tk.phases.ps?.status === "running" ? Math.min(8, Math.max(1, Math.round((progress[`${tk.track_id}/ps`] ?? 0) * 9))) : null}
+                          done={tk.phases.ps?.status === "done" ? new Date(tk.phases.ps.updated ?? "").toLocaleString("en-GB") : undefined}
                           range={psRange}
                           onRange={setPsRange}
                         />
