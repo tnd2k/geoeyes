@@ -88,3 +88,16 @@ perturbation of the input gives about 0.3 mm/yr RMS in the velocities.
 
 **Decision (owner, 2026-11-11): default `spline`.** The Lanczos option stays (`[stack] resample_kernel =
 "lanczos"`, stripmap builder only); K2 and K3 are not done. Open instead: the chain sensitivity (the golden drift is explained, 2026-11-13, above).
+
+## Addendum (2026-11-14): oversampling of the correlation tiles
+
+Found while porting this coregistration to the legacy VINSAR native CSK engine: amplitude phase correlation on tiles
+detected at the SLC sampling is biased toward whole pixels, because |z| has about twice the bandwidth of z and
+aliases. On synthetic speckle sampled at 1.25x, `residual_offset` read 0.4 px as 0.25 px (iterating: 0.25 -> 0.30 ->
+0.35); oversampling each complex tile 2x before detection (FFT zero-padding, as GAMMA `offset_pwr` / ISCE `ampcor`)
+recovers 0.40 exactly. New option `[stack] coreg_oversample` (1 | 2 | ..; `stripmap.detected`).
+
+On real data it does not matter: on the 18-date Hanoi CSK stack (`hanoi_csk_quangan`, built with 1), the 2x estimator
+finds at most 0.025 px left on any date (median 0.000) and re-registering by it changes the 5x5 coherence by
+< 1e-4. The default two passes already converge, and the CSK SLCs are evidently sampled more finely than 1.25x.
+**Default stays 1** (no change to stacks or goldens); 2 is there for coarsely sampled data.

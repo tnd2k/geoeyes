@@ -96,3 +96,16 @@ chệch 0,0003 mm/năm). Golden được tạo lại với code hiện tại; b�
 **Quyết định (chủ dự án, 2026-11-11): mặc định `spline`.** Vẫn giữ tuỳ chọn Lanczos (`[stack] resample_kernel =
 "lanczos"`, chỉ cho bộ dựng stripmap). Không làm K2 và K3. Việc còn mở: độ nhạy của chuỗi xử lý
 (nguyên nhân golden bị lệch đã rõ, 2026-11-13, xem trên).
+
+## Bổ sung (2026-11-14): lấy mẫu dày ô tương quan
+
+Phát hiện khi chuyển cách khớp ảnh này sang engine CSK native của VINSAR cũ: tương quan pha trên biên độ của các ô,
+tách biên độ ở đúng tần số lấy mẫu của SLC, bị lệch về phía số nguyên điểm ảnh, vì |z| có băng thông gấp khoảng hai
+lần z nên bị chồng phổ. Trên speckle mô phỏng lấy mẫu 1,25 lần, `residual_offset` đọc 0,4 px thành 0,25 px (lặp: 0,25
+-> 0,30 -> 0,35); lấy mẫu dày mỗi ô phức lên 2 lần trước khi tách biên độ (thêm số 0 trong FFT, như GAMMA
+`offset_pwr` / ISCE `ampcor`) cho đúng 0,40. Tuỳ chọn mới `[stack] coreg_oversample` (1 | 2 | ..; `stripmap.detected`).
+
+Trên dữ liệu thật thì không ảnh hưởng: trên chồng ảnh CSK Hà Nội 18 ngày (`hanoi_csk_quangan`, dựng với 1), bộ ước
+lượng 2 lần chỉ tìm thấy tối đa 0,025 px còn lại ở mọi ngày (trung vị 0,000), và khớp lại theo đó làm độ kết hợp 5x5
+thay đổi < 1e-4. Hai lượt mặc định đã hội tụ, và SLC của CSK rõ ràng được lấy mẫu dày hơn 1,25 lần.
+**Mặc định giữ 1** (không đổi chồng ảnh hay golden); 2 dành cho dữ liệu lấy mẫu thưa.
