@@ -293,9 +293,11 @@ def reusable(ctx) -> set[date]:
     """Dates of the existing store that an incremental build can copy: the store was built with the same
     reference (master), AOI, DEM and subswaths (its fingerprint, recomputed with the scene signatures it was
     built from, matches) and the raw scene of the date is unchanged. A new reference = another store path:
-    nothing is reused, every date is coregistered again."""
+    nothing is reused, every date is coregistered again. ``run --force build_stack`` reuses nothing either: forcing
+    means a full rebuild (a code change in the geometry or coregistration leaves the fingerprint unchanged, and a
+    copied date keeps the topographic phase of the old geometry)."""
     from geoeyes.io.stack import StackStore
-    if not ctx.cfg.stack.incremental:
+    if not ctx.cfg.stack.incremental or "build_stack" in ctx.cache.get("forced", ()):
         return set()
     st = StackStore(target(ctx)["path"])
     if not st.exists() or not st.has("slc"):
