@@ -1,7 +1,8 @@
 # Chọn có trừ pha khí quyển (APS) hay không
 
-Trạng thái (07/11/2026): đã viết kế hoạch; **A0 xong cho `hcm_d18`** (§5.1), các trường hợp khác chưa làm; A1–A4
-chưa bắt đầu. Yêu cầu của chủ dự án: "một cách tự động để quyết định có trừ APS hay không". Tài liệu liên quan:
+Trạng thái (14/11/2026): **A1 xong** (`processing/ps/steps/aps_auto.py`, test `tests/unit/ps/test_aps_auto.py`;
+kiểm tra 2 thêm phép thử ý nghĩa thống kê, §3.2); A0 trên sáu trường hợp (§5.1–5.5); chờ chủ dự án duyệt ngưỡng
+kiểm tra 3 (§5.6) trước A3. A2 chưa bắt đầu. Yêu cầu của chủ dự án: "một cách tự động để quyết định có trừ APS hay không". Tài liệu liên quan:
 [ramp-selection.md](ramp-selection.md) (cùng ý tưởng cho ramp), memory `hcm-d18-sarproz`.
 
 ## Mục lục
@@ -81,6 +82,13 @@ Với APS ước lượng như hiện nay:
 
 Ứng viên: L = 1 mm/năm, c = 0,1.
 
+**Thêm ở A1:** và xu hướng chiếm phần phương sai APS lớn hơn mức ngẫu nhiên cho phép (F(1, m − 2) ở α = 0,01 quy
+ra tỉ lệ: 0,214 với 30 giao thoa đồ, 0,065 với 102). Trễ phân tầng thay đổi ngẫu nhiên giữa các ngày vẫn trôi theo
+thời gian một cách tình cờ; phần trôi đó cũng nằm trong v_def, nên chỉ dùng độ trải và tương quan sẽ coi một phép trừ
+đúng là rò rỉ (test đơn vị vùng núi cho thấy: độ trải 7,5 mm/năm, corr +0,74, chỉ có khí quyển). Giới hạn: rò rỉ chỉ
+được nhận ra khi nổi lên khỏi độ tản của khí quyển (rò 24 mm/năm dưới trễ phân tầng 14 mm/ngày trong 30 ngày có
+t ≈ 2,7, sát ngưỡng).
+
 ### 3.3 Kiểm tra 3 — APS có giúp gì không
 
 Phần dư = pha giải chập lượt 1 − (c + v·t + K·B⊥) của từng PS (`aps._detrend_parts`, như `choose_aps`). Với mỗi giao
@@ -149,7 +157,55 @@ Khác `hcm_d18`, biến dạng không tương quan với độ cao (corr(v_def, 
 Hai vùng đồng bằng, hai cách hành xử: chỉ kiểm tra 1 thì tắt ở cả hai; kiểm tra 2–3 cho thấy APS có hại ở TP.HCM
 và vô hại (hơi có ích cho chuỗi thời gian) ở Hải Phòng.
 
-Còn lại: một vùng núi và CSK Hà Nội.
+### 5.3 A0 — Mexico City, S1 asc 78, 30 giao thoa đồ năm 2024 (`mexico_mmx1_srtm`, `mexico_mmx1_gem15`), bằng `aps_auto.decide`
+
+| Kiểm tra | SRTM 1" | GEM-15 DSM | Kết luận |
+|---|---|---|---|
+| 1 địa hình (độ cao PS) | **7 m** | **10 m** | tắt |
+| 2 rò rỉ | v_aps p5..p95 −22,8..+14,7 mm/năm; corr +0,41; tỉ lệ xu hướng 0,378 (ngẫu nhiên 0,214) | −37,1..+20,5; +0,58; 0,556 | rò rỉ |
+| 3 lợi ích | trung vị +2,7 %; tệ hơn ở 20 % | +0,7 %; tệ hơn ở 30 % | không giúp |
+
+Trường hợp xấu nhất tới nay: lún khoảng 250 mm/năm tương quan với độ cao (r 0,42–0,58) trên chênh cao 10 m; APS tuyến
+tính làm lệch vận tốc ±20–40 mm/năm. GEM-15 (DSM: có chiều cao nhà, độ trải độ cao PS 9,9 m so với 6,8 m) rò nhiều
+hơn: v-dao GEM − SRTM RMS 20,5 mm/năm, v-do (không APS) 5,3 mm/năm, r 0,993. Một điểm sai độ cao 40 m (đã sửa: void
+của DEM, commit 99a2d1b) nhận xu hướng APS −237 mm/năm.
+
+### 5.4 A0 — Hà Nội CSK Quảng An (băng X, 17 giao thoa đồ, `hanoi_csk_quangan`)
+
+| Kiểm tra | Giá trị | Kết luận |
+|---|---|---|
+| 1 địa hình | **15 m** | tắt |
+| 2 rò rỉ | −0,3..+0,5 mm/năm; corr +0,10; tỉ lệ xu hướng 0,012 (ngẫu nhiên 0,367) | không |
+| 3 lợi ích | trung vị +1,1 %; tệ hơn ở 35 % | không giúp |
+
+Giống Hải Phòng: vô hại và vô ích.
+
+### 5.5 A0 — QL6 km 124–141, S1 asc 128 (vùng núi, 102 giao thoa đồ, `ql6_km124_141`)
+
+| Kiểm tra | Giá trị | Kết luận |
+|---|---|---|
+| 1 địa hình | **763 m** (độ cao PS p5–p95 164..924 m) | đủ |
+| 2 rò rỉ | −0,1..+0,2 mm/năm; corr +0,14; tỉ lệ xu hướng 0,007 (ngẫu nhiên 0,065) | không |
+| 3 lợi ích | trung vị **+0,5 %**; > 0 ở **83 %**, tệ hơn ở 17 % | dưới 5 % → tắt |
+
+Độ dốc pha theo độ cao của từng giao thoa đồ đạt 8,6–14,5 mm/km ở một số ngày (≈ 7–11 mm trên toàn chênh cao), nhưng
+độ tản pha 11–16 mm mỗi giao thoa đồ (nhiễu loạn khí quyển, mất tương quan do thực vật), nên phần theo độ cao (độ
+lệch chuẩn 0,2–3,4 mm) chỉ giảm phương sai vài % là cùng. Ở đây APS đúng và vô hại; kiểm tra 3 với ngưỡng 5 % vẫn bỏ nó.
+
+### 5.6 Đề xuất để duyệt: ngưỡng kiểm tra 3
+
+| Trường hợp | Địa hình | Rò rỉ | Giảm trung vị | Tệ hơn ở | Bảng (5 %) | Đề xuất |
+|---|---|---|---|---|---|---|
+| hcm_d18 | 11 m | có | +0,9 % | 29 % | tắt | tắt (địa hình) |
+| hp_maychai | 10 m | không | +4,9 % | 0 % | tắt | tắt (địa hình) |
+| Mexico SRTM / GEM-15 | 7 / 10 m | có | +2,7 / +0,7 % | 20 / 30 % | tắt | tắt (địa hình) |
+| Hà Nội CSK | 15 m | không | +1,1 % | 35 % | tắt | tắt (địa hình) |
+| QL6 asc 128 | 763 m | không | +0,5 % | 17 % | **tắt** | **bật** |
+
+Đề xuất: khi địa hình đủ, kiểm tra 3 chỉ để chặn trường hợp có hại: **có giúp = mức giảm trung vị > 0 và tệ hơn ở
+dưới 1/3 số giao thoa đồ**. Ở vùng núi, nhiễu loạn khí quyển che mất phần phân tầng nhỏ nhưng có thật, và một APS
+đúng, không rò rỉ thì không tốn gì. Mọi trường hợp phẳng đều do kiểm tra 1 quyết định dù chọn ngưỡng nào. Còn thiếu:
+một vùng núi nơi APS thực sự quan trọng (khí hậu khô, Tenerife / Choshui), và một tham chiếu (GNSS) cho QL6.
 
 ## 6. Hạn chế
 

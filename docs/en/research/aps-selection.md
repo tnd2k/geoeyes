@@ -1,6 +1,8 @@
 # Choosing whether to remove the atmospheric phase screen
 
-Status (2026-11-07): plan written; **A0 done for `hcm_d18`** (§5.1), other cases pending; A1–A4 not started.
+Status (2026-11-14): **A1 done** (`processing/ps/steps/aps_auto.py`, tests `tests/unit/ps/test_aps_auto.py`; check 2
+gained a significance test, §3.2); A0 on six cases (§5.1–5.5); open for owner review: the check-3 threshold (§5.6)
+before A3. A2 not started.
 Owner's request: "an automatic way to decide whether to subtract the APS or not". Companion notes:
 [ramp-selection.md](ramp-selection.md) (the same idea for the ramp), memory `hcm-d18-sarproz`.
 
@@ -84,6 +86,12 @@ With the APS estimated as now:
 
 Candidates: L = 1 mm/yr, c = 0.1.
 
+**Added in A1:** and the trend takes more of the APS variance than chance allows (F(1, m − 2) at α = 0.01 as a
+share: 0.214 for 30 ifgs, 0.065 for 102). A stratified delay that changes at random from date to date drifts by
+chance; that drift sits in v_def too, so spread and correlation alone call a correct removal a leak (the mountain
+unit test showed it: spread 7.5 mm/yr, corr +0.74, pure atmosphere). Limit: a leak only counts once it stands out of
+the atmosphere's scatter (a 24 mm/yr leak under 14 mm/date of stratified delay over 30 dates is t ≈ 2.7, borderline).
+
 ### 3.3 Check 3 — does the APS help at all
 
 Residual phase = pass-1 unwrapped − (c + v·t + K·B⊥) per PS (`aps._detrend_parts`, as `choose_aps`). Per
@@ -152,7 +160,55 @@ v-dao − v-do: median −0.01, p5..p95 −0.40..+0.46 mm/yr (corr 0.999): here 
 absorb. Two flat deltas, two behaviours: check 1 alone would switch it off in both; checks 2–3 say it is harmful
 in HCMC and harmless (slightly useful for the series) in Hai Phong.
 
-Pending: a mountainous case and CSK Hanoi.
+### 5.3 A0 — Mexico City, S1 asc 78, 30 ifgs 2024 (`mexico_mmx1_srtm`, `mexico_mmx1_gem15`), with `aps_auto.decide`
+
+| Check | SRTM 1" | GEM-15 DSM | Verdict |
+|---|---|---|---|
+| 1 relief (PS heights) | **7 m** | **10 m** | off |
+| 2 leak | v_aps p5..p95 −22.8..+14.7 mm/yr; corr +0.41; trend share 0.378 (chance 0.214) | −37.1..+20.5; +0.58; 0.556 | leaks |
+| 3 benefit | median +2.7 %; worse in 20 % | +0.7 %; worse in 30 % | does not help |
+
+The worst case so far: subsidence of ~250 mm/yr that correlates with height (r 0.42–0.58) over 10 m of relief; the
+linear APS moves the velocities by ±20–40 mm/yr. GEM-15 (a DSM: building heights, PS height spread 9.9 m vs 6.8 m)
+leaks more: v-dao GEM − SRTM RMS 20.5 mm/yr, v-do (no APS) 5.3 mm/yr, r 0.993. A single point with a 40 m height
+error (fixed since: DEM voids, commit 99a2d1b) took a −237 mm/yr APS trend.
+
+### 5.4 A0 — Hanoi CSK Quang An (X band, 17 ifgs, `hanoi_csk_quangan`)
+
+| Check | Value | Verdict |
+|---|---|---|
+| 1 relief | **15 m** | off |
+| 2 leak | −0.3..+0.5 mm/yr; corr +0.10; trend share 0.012 (chance 0.367) | no |
+| 3 benefit | median +1.1 %; worse in 35 % | does not help |
+
+Like Hai Phong: harmless and useless.
+
+### 5.5 A0 — QL6 km 124–141, S1 asc 128 (mountains, 102 ifgs, `ql6_km124_141`)
+
+| Check | Value | Verdict |
+|---|---|---|
+| 1 relief | **763 m** (PS heights p5–p95 164..924 m) | enough |
+| 2 leak | −0.1..+0.2 mm/yr; corr +0.14; trend share 0.007 (chance 0.065) | no |
+| 3 benefit | median **+0.5 %**; > 0 in **83 %**, worse in 17 % | below 5 % → off |
+
+The phase–height slope per ifg reaches 8.6–14.5 mm/km on some dates (≈ 7–11 mm across the relief), but the phase
+scatter is 11–16 mm per ifg (turbulence, decorrelation in vegetation), so the height part (std 0.2–3.4 mm) lowers the
+variance by a few % at most. The APS is right and harmless here; check 3 at 5 % would still drop it.
+
+### 5.6 Proposal for review: the check-3 threshold
+
+| Case | Relief | Leaks | Median reduction | Worse in | Table (5 %) | Proposed |
+|---|---|---|---|---|---|---|
+| hcm_d18 | 11 m | yes | +0.9 % | 29 % | off | off (relief) |
+| hp_maychai | 10 m | no | +4.9 % | 0 % | off | off (relief) |
+| Mexico SRTM / GEM-15 | 7 / 10 m | yes | +2.7 / +0.7 % | 20 / 30 % | off | off (relief) |
+| Hanoi CSK | 15 m | no | +1.1 % | 35 % | off | off (relief) |
+| QL6 asc 128 | 763 m | no | +0.5 % | 17 % | **off** | **on** |
+
+Proposed: with enough relief, check 3 only guards against harm: **helps = median reduction > 0 and worse in < 1/3 of
+the ifgs**. In relief, a turbulent atmosphere hides a small but real stratified part, and a correct, non-leaking APS
+costs nothing. Every flat case is decided by check 1 either way. Still missing: a mountain case where the APS does
+matter (a dry climate, Tenerife / Choshui), and a reference (GNSS) for QL6.
 
 ## 6. Limitations
 
