@@ -16,6 +16,7 @@ def test_csk_preset_links_phase_and_takes_ds():
     cfg = config()
     assert cfg.phase_linking.enabled and cfg.phase_linking.estimator == "adaptive"
     assert cfg.selection.ds_coherence_min == 0.7
+    assert cfg.ps["unwrap_grid_filter_sigma"] == 40 and cfg.ps["unwrap_patch_cycles"] == "spatial"   # 2026-11-14
     assert not config("sentinel1").phase_linking.enabled
 
 

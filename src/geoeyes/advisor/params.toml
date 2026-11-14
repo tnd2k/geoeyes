@@ -952,10 +952,10 @@ help = "σ of the Gaussian prefilter (m); auto = (unwrap_gold_n_win / 8) × 10 m
 help_vi = "σ của bộ lọc Gauss (m); auto = (unwrap_gold_n_win / 8) × 10 m, như nhau ở mọi cỡ lưới; cells = σ cũ tính theo ô (to lên theo cỡ lưới)"
 use = "Width of the Gaussian prefilter in metres."
 use_vi = "Độ rộng bộ lọc Gauss tính bằng mét."
-risk = "cells makes the filter much wider at 50 m cells than at 10 m."
-risk_vi = "cells làm bộ lọc rộng hơn nhiều khi ô 50 m so với 10 m."
-typical = "auto."
-typical_vi = "auto."
+risk = "cells makes the filter much wider at 50 m cells than at 10 m. Too wide for the PS residuals (80 m on CSK): groups of PS wrap and flip by a cycle on atmospheric dates."
+risk_vi = "cells làm bộ lọc rộng hơn nhiều khi ô 50 m so với 10 m. Quá rộng so với phần dư PS (80 m trên CSK): các nhóm PS bị bọc và lật một chu kỳ vào những ngày khí quyển mạnh."
+typical = "auto (20 m) for Sentinel-1; 40 m for COSMO-SkyMed (preset, 2026-11-14; auto gave 80 m)."
+typical_vi = "auto (20 m) với Sentinel-1; 40 m với COSMO-SkyMed (preset, 2026-11-14; auto cho 80 m)."
 related = ["ps.unwrap_grid_filter", "ps.unwrap_grid_size"]
 
 [ps.unwrap_grid_filter_unit]
@@ -1075,8 +1075,8 @@ use = "Removes the oval patches a whole cycle off on single dates (HCMC: up to h
 use_vi = "Gỡ các mảng hình bầu dục lệch nguyên chu kỳ ở từng ngày (TP.HCM: tới nửa khung ảnh ở một ngày); chuỗi thời gian mất phần lớn điểm ngoại lai."
 risk = "Needs a long series: the time model of every point (offset, rate, annual, look angle) overfits short ones and then adds patch edges instead of removing them (CSK Hanoi, 17 interferograms, 2026-11-13); below unwrap_patch_cycles_min_ifg it is skipped. A point off alone is left alone, and a lasting offset is not a patch."
 risk_vi = "Cần chuỗi dài: mô hình thời gian của mỗi điểm (offset, tốc độ, dao động năm, góc nhìn) khớp quá mức với chuỗi ngắn và khi đó thêm mép mảng thay vì gỡ (CSK Hà Nội, 17 giao thoa đồ, 2026-11-13); dưới unwrap_patch_cycles_min_ifg thì bỏ qua. Điểm lệch một mình được giữ nguyên, và lệch kéo dài không phải là mảng."
-typical = "y for Sentinel-1 (preset); not for short stripmap stacks (CSK)."
-typical_vi = "y với Sentinel-1 (preset); không dùng cho stack stripmap ngắn (CSK)."
+typical = "y for Sentinel-1 (preset, >= 40 interferograms); spatial for COSMO-SkyMed (preset, 2026-11-14: short stacks)."
+typical_vi = "y với Sentinel-1 (preset, ≥ 40 giao thoa đồ); spatial với COSMO-SkyMed (preset, 2026-11-14: stack ngắn)."
 related = ["ps.unwrap_ps_rate", "ps.unwrap_grid_size", "ps.unwrap_patch_cycles_min_ifg"]
 
 [ps.unwrap_patch_cycles_min_ifg]

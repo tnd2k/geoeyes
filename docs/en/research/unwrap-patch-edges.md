@@ -7,7 +7,9 @@
 > **P1–P3 done 2026-11-14** ([`unwrap-patch-edges/p3_results.md`](unwrap-patch-edges/p3_results.md)): the spatial
 > fix alone fails P-A1 (−8 %); the errors are PS-group cycle flips from the 80 m grid prefilter, not large patches;
 > with a second metric in time (M4), σ 40 m + spatial fix is the only variant better in space, time and fit (M1
-> −39 %, M4 −26 %, fit RMSE 3.78 → 3.71 mm). P4 awaits the owner.
+> −39 %, M4 −26 %, fit RMSE 3.78 → 3.71 mm). **P4 (owner, 2026-11-14): CSK preset `unwrap_grid_filter_sigma = 40`,
+> `unwrap_patch_cycles = "spatial"`**; ICEYE unchanged (untested); the golden's frozen config keeps the old values.
+> Open: P-A3 on ql6 asc (S1), M4 into the module.
 
 ## 1. Why
 
