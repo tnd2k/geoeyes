@@ -72,3 +72,4 @@ def test_csk_preset_defaults_to_gem15_s1_keeps_srtm():
     s1 = load_dict({**base, "tracks": [{"sensor": "sentinel1", "direction": "ascending", "relative_orbit": 18}]})
     assert (csk.stack.dem, csk.stack.dem_fill) == ("gem-15-dsm", "copernicus-30")
     assert s1.stack.dem == "srtm-1"
+    assert dict(s1.ps).get("subtr_tropo") == "auto" and dict(csk.ps).get("subtr_tropo", "y") == "y"   # A4
