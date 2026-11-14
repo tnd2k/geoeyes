@@ -2,8 +2,9 @@
 
 Trạng thái (14/11/2026): **A1 và A3 xong** (`processing/ps/steps/aps_auto.py`, `subtr_tropo = "auto"` nối vào
 `params.py` / `runner.py`, `resolved`, báo cáo; kiểm tra 2 thêm phép thử ý nghĩa, §3.2; ngưỡng kiểm tra 3 đổi theo đề
-xuất §5.6, chủ dự án đồng ý); lần chạy A3 trên Mexico được chủ dự án chấp nhận (§5.7). Còn lại: A4 (mặc định theo
-preset), A2. Yêu cầu của chủ dự án: "một cách tự động để quyết định có trừ APS hay không". Tài liệu liên quan:
+xuất §5.6, chủ dự án đồng ý); lần chạy A3 trên Mexico được chủ dự án chấp nhận (§5.7). **A4 xong:** preset
+Sentinel-1 đặt `subtr_tropo = "auto"` (chủ dự án, 14/11/2026); các preset stripmap (COSMO-SkyMed, ICEYE, Capella)
+tạm giữ "y". Còn lại: A2. Yêu cầu của chủ dự án: "một cách tự động để quyết định có trừ APS hay không". Tài liệu liên quan:
 [ramp-selection.md](ramp-selection.md) (cùng ý tưởng cho ramp), memory `hcm-d18-sarproz`.
 
 ## Mục lục

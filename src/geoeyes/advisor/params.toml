@@ -1177,8 +1177,8 @@ use = "Removes the height-correlated delay (or the weather-model delay) before t
 use_vi = "Trừ phần trễ tương quan với độ cao (hoặc trễ từ mô hình thời tiết) trước khi ước lượng vận tốc."
 risk = "On flat deltas a height fit absorbs subsidence (lower ground subsides more)."
 risk_vi = "Ở đồng bằng phẳng phép khớp theo độ cao nuốt mất lún (nền thấp lún nhiều hơn)."
-typical = "auto: off on flat ground (hcm_d18, Hai Phong, Mexico City, Hanoi CSK), on in relief without leak (QL6); n / y to force."
-typical_vi = "auto: tắt ở vùng phẳng (hcm_d18, Hải Phòng, Mexico City, Hà Nội CSK), bật ở vùng có địa hình khi không rò rỉ (QL6); n / y để ép."
+typical = "auto (Sentinel-1 preset): off on flat ground (hcm_d18, Hai Phong, Mexico City, Hanoi CSK), on in relief without leak (QL6); n / y to force; stripmap presets y."
+typical_vi = "auto (preset Sentinel-1): tắt ở vùng phẳng (hcm_d18, Hải Phòng, Mexico City, Hà Nội CSK), bật ở vùng có địa hình khi không rò rỉ (QL6); n / y để ép; preset stripmap y."
 related = ["atmosphere.method", "sbas.troposphere"]
 
 [ps.scla_deramp]

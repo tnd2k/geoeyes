@@ -2,7 +2,9 @@
 
 Status (2026-11-14): **A1 and A3 done** (`processing/ps/steps/aps_auto.py`, `subtr_tropo = "auto"` wired in
 `params.py` / `runner.py`, `resolved`, report; check 2 gained a significance test, §3.2; check-3 threshold changed
-as proposed in §5.6, owner agreed); A3 run on Mexico accepted by the owner (§5.7). Open: A4 (default per preset), A2.
+as proposed in §5.6, owner agreed); A3 run on Mexico accepted by the owner (§5.7). **A4 done:** the Sentinel-1
+preset sets `subtr_tropo = "auto"` (owner, 2026-11-14); the stripmap presets (COSMO-SkyMed, ICEYE, Capella) keep
+"y" for now. Open: A2.
 Owner's request: "an automatic way to decide whether to subtract the APS or not". Companion notes:
 [ramp-selection.md](ramp-selection.md) (the same idea for the ramp), memory `hcm-d18-sarproz`.
 

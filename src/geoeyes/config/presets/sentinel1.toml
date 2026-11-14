@@ -20,3 +20,7 @@ unwrap_patch_cycles = "y"          # move back whole-cycle (k × 27.7 mm) patche
 # (2026-11-11): deforming patches had +13..+32 m (a cut slope, lower than the DEM) and moved 17-43 m off the bare
 # ground; without the shift the points sit within 1 m of an independent StaMPS product
 geolocate_dem_error = "off"
+# the APS decided from the data after unwrapping pass 1 (owner, 2026-11-14; docs/en/research/aps-selection.md A4):
+# off on flat ground (relief < 100 m: hcm_d18, Hai Phong, Mexico City, where the linear APS took height-correlated
+# subsidence, ±20-40 mm/yr in Mexico), on in relief without leak (QL6), detrended when it helps but leaks
+subtr_tropo = "auto"

@@ -59,7 +59,7 @@ def test_subswath_override_deep_merges():
     cfg = load_dict(d)
     iw1 = resolve_subswath(cfg, "IW1")
     assert iw1.ps == {"weed_noisy_check": "n", "max_topo_err": 20, "unwrap_patch_cycles": "y",   # + S1 preset
-                      "geolocate_dem_error": "off"}
+                      "geolocate_dem_error": "off", "subtr_tropo": "auto"}
     assert iw1.selection.da_threshold == 0.35
     assert resolve_subswath(cfg, "IW2") is cfg
 
