@@ -6,6 +6,11 @@ max_perp_m = 1000.0                # L band: critical baseline ~ tens of km; the
 [stack]
 geometry = "map"                   # geocoded products: no coregistration (stack.native.gslc_stack)
 dem = "copernicus-30"              # the DEM NISAR flattens with (Copernicus GLO-30)
+# owner 2026-11-15 (ql6_nisar v5, docs/en/research/nisar-ql6.md N1b): the ionosphere at L band (20° N: several
+# fringes over 15 km) by main / side band split-spectrum on consecutive pairs; a plane on the AOI window (r 1.00
+# with the GUNW screen; the quadratic blew up on one date)
+ionosphere = "split_spectrum"
+ionosphere_model = "plane"
 
 [acquire]
 max_per_month = 0                  # every date: a 12-day repeat gives few dates a year
@@ -21,3 +26,9 @@ subtr_tropo = "auto"
 # DEM error of step 7 is not bound by it and is poorly determined at such baselines (p16..p84 ±270 m on QL6)
 max_topo_err = 20
 geolocate_dem_error = "off"
+# owner 2026-11-15 (ql6_nisar v5): short stacks: the patch-edge fix of whole-cycle blocks (patch-edge cycles 0.21 %
+# -> 0.15 %, below the 1.09 % floor) and the ramp selection with the planar trend allowed (the ionosphere left
+# after the chained plane gave a W-E velocity ramp of -200..+150 mm/yr over 4 months)
+unwrap_patch_cycles = "spatial"
+scla_deramp = "auto"
+ramp_auto_allow_planar = "y"
