@@ -30,7 +30,7 @@ def _orbit(t0: datetime, up_m: float = 0.0, east_m: float = 0.0):
     return secs, pos, vel
 
 
-def _write(path, day: date, phase: np.ndarray, up_m: float = 0.0, x_shift: int = 0):
+def _write(path, day: date, phase: np.ndarray, up_m: float = 0.0, x_shift: int = 0, phase_b: np.ndarray | None = None):
     t0 = datetime(day.year, day.month, day.day, 11, 37, 30)
     secs, pos, vel = _orbit(t0, up_m)
     with h5py.File(path, "w") as h:
@@ -57,6 +57,56 @@ def _write(path, day: date, phase: np.ndarray, up_m: float = 0.0, x_shift: int =
         if x_shift:
             img = np.roll(img, -x_shift, axis=1)
         h.create_dataset(g + "HH", data=img, chunks=(64, 64), compression="gzip")
+        if phase_b is not None:                         # the 5 MHz side band: 40 m east, same rows
+            gb = G.grid_path("B")
+            h[gb + "xCoordinates"] = X0 - 15.0 + 40.0 * np.arange(phase_b.shape[1])
+            h[gb + "yCoordinates"] = Y0 - 5.0 * np.arange(NY)
+            h[gb + "centerFrequency"] = 1.2935e9
+            h[gb + "projection"] = np.uint32(32648)
+            h[gb + "listOfPolarizations"] = np.array([b"HH"])
+            h.create_dataset(gb + "HH", data=np.exp(1j * phase_b).astype(np.complex64), chunks=(64, 16))
+
+
+def test_split_spectrum_main_and_side_band(tmp_path):
+    """A dispersive plane (∝ 1/f) and a non-dispersive bowl (∝ f) in both bands: the stack's ``iono`` is the plane at
+    f_A and the corrected interferogram keeps the bowl."""
+    from geoeyes.processing.stack.native.gslc_stack import build_gslc_stack
+    rng = np.random.default_rng(2)
+    fa, fb = 1.229e9, 1.2935e9
+    ya, xa = np.mgrid[0:NY, 0:NX] * np.array([5.0, 10.0])[:, None, None]
+    nb = NX // 4 + 2
+    xb = -15.0 + 40.0 * np.arange(nb)
+    yb_, xb_ = np.meshgrid(5.0 * np.arange(NY), xb, indexing="ij")
+    s_a, s_b = rng.uniform(-np.pi, np.pi, (NY, NX)), rng.uniform(-np.pi, np.pi, (NY, nb))
+    days = [date(2026, 7, 1), date(2026, 7, 13), date(2026, 7, 25)]
+
+    def fields(k, y, x):
+        iono = k * (1.5 * x / 3000.0 - 0.8 * y / 2000.0)                  # rad at f_A
+        bowl = k * 2.0 * np.exp(-((x - 1500) ** 2 + (y - 1000) ** 2) / (2 * 400.0 ** 2))
+        return iono, bowl
+
+    files = {}
+    for k, d in enumerate(days):
+        ia, nda = fields(k, ya, xa)
+        ib, ndb = fields(k, yb_, xb_)
+        psi_a = nda + ia
+        psi_b = ndb * fb / fa + ib * fa / fb
+        noise = lambda s: 0.3 * rng.normal(size=s)                          # noqa: E731
+        files[d] = tmp_path / f"{d}.h5"
+        _write(files[d], d, s_a - psi_a + noise(s_a.shape), phase_b=s_b - psi_b + noise(s_b.shape))
+    dem = Dem(np.full((200, 200), 300.0, np.float32), 20.80, 105.0, 0.002, 0.002, "ellipsoid", "flat 300 m")
+    st = build_gslc_stack(files, days[0], dem, tmp_path / "stack.zarr", aoi=_aoi(), ionosphere="split_spectrum",
+                          ionosphere_model="plane", iono_cell_m=200.0, drop_corrupt=False)
+    ds = st.open()
+    r0, c0 = int(ds["y"].values[0]), int(ds["x"].values[0])
+    ny, nx = ds["slc"].shape[1:]
+    yy, xx = np.mgrid[r0:r0 + ny, c0:c0 + nx] * np.array([5.0, 10.0])[:, None, None]
+    io2, bowl2 = fields(2, yy, xx)
+    est = ds["iono"][2].values
+    assert np.abs((est - est.mean()) - (io2 - io2.mean())).max() < 0.3       # the plane, up to a constant
+    ifg = ds["slc"][0].values * np.conj(ds["slc"][2].values)
+    res = np.angle(ifg * np.exp(-1j * bowl2))
+    assert np.std(np.angle(np.exp(1j * (res - np.angle(np.mean(np.exp(1j * res))))))) < 0.6
 
 
 def _aoi():

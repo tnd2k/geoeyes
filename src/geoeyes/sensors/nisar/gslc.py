@@ -149,6 +149,34 @@ def read_window(src: str | Path, window: tuple[int, int, int, int] | None = None
     return a
 
 
+def band_frequency(src: str | Path, freq: str, sess=None) -> float | None:
+    """Centre frequency (Hz) of ``freq`` in the product, None when the product (or subset) does not have it."""
+    with open_h5(src, sess) as h:
+        g = grid_path(freq)
+        return float(h[g + "centerFrequency"][()]) if g + "centerFrequency" in h else None
+
+
+def read_on_grid(src: str | Path, xs: np.ndarray, ys: np.ndarray, pol: str = "HH", freq: str = "B",
+                 sess=None) -> np.ndarray:
+    """The ``freq`` image at the pixels (``ys`` rows x ``xs`` columns, map coordinates of another grid, e.g. the
+    frequency-A window), by nearest pixel: the 5 MHz side band (40 m east) repeated on the 10 m main-band grid.
+    Outside the band's grid: 0."""
+    with open_h5(src, sess) as h:
+        g = grid_path(freq)
+        bx, by = h[g + "xCoordinates"][:], h[g + "yCoordinates"][:]
+        c = np.rint((np.asarray(xs) - bx[0]) / (bx[1] - bx[0])).astype(int)
+        r = np.rint((np.asarray(ys) - by[0]) / (by[1] - by[0])).astype(int)
+        okc, okr = (c >= 0) & (c < bx.size), (r >= 0) & (r < by.size)
+        out = np.zeros((len(ys), len(xs)), np.complex64)
+        if not okc.any() or not okr.any():
+            return out
+        c0, c1, r0, r1 = c[okc].min(), c[okc].max() + 1, r[okr].min(), r[okr].max() + 1
+        blk = np.asarray(h[g + pol][r0:r1, c0:c1], np.complex64)
+    blk[~np.isfinite(blk)] = 0
+    out[np.ix_(okr, okc)] = blk[np.ix_(r[okr] - r0, c[okc] - c0)]
+    return out
+
+
 def subset(src: str | Path, out: str | Path, bbox_lonlat, *, margin_m: float = 300.0, pols: tuple[str, ...] = ("HH",),
            freqs: tuple[str, ...] = ("A", "B"), sess=None) -> dict:
     """Write the AOI window of a GSLC (``src``: path or URL) to ``out`` (HDF5, same internal paths): identification,

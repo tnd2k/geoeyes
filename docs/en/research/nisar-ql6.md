@@ -65,3 +65,29 @@ the `common` functions), sensor `nisar` + preset, the acquire and build_stack ph
   meaningful with 10 dates; the SCLA DEM error is poorly determined at B⊥ −2..+62 m.
 - **Next:** split-spectrum ionosphere from frequency B (5 MHz) in the stack; the dates from 2026-10-21 (validated,
   RFI-mitigated) and the reprocessed first year as they come; the asc tracks 54 / 155.
+
+## N1b: ionosphere and unwrapping (2026-11-15, owner)
+
+- **S band** (owner asked for L + S): not on ASF (L-SAR only); NISAR S band is distributed by ISRO (Bhoonidhi), its
+  coverage of QL6 is unknown (the L granules carry `jointObservation = True`). `iono.estimate_wide(freqs=…)` takes
+  any two frequencies, but for L/S the cross phase wraps: both bands must be unwrapped (to add with the data).
+- **L main / side band split-spectrum** in `gslc_stack` (`[stack] ionosphere = "split_spectrum"`): f_A 1229 MHz,
+  f_B 1293.5 MHz, cells of 400 m, estimated on **consecutive pairs** and chained to the reference (a date 72 days
+  from it, 2026-06-19, had too few coherent cells directly). Against the GUNW `ionospherePhaseScreen` of
+  2026-08-30 / 09-11: quadratic model r 0.92 (RMS difference 0.49 rad, GUNW 1.28) but 2026-10-17 blew up;
+  **plane: r 1.00, RMS difference 0.17 rad**; it brings the GUNW unwrapped phase from 1.30 to 0.55 rad RMS (the
+  GUNW's own screen: 0.54).
+- **Unwrapping errors** (owner's map of v3: blocks of ~1 km): measured as whole-cycle steps (±122 mm LOS) between
+  neighbouring 300 m cells, against the 0.3–0.5 / 1.6–1.8 cycle floor:
+
+| Product | Settings | ~1 cycle | floor | points |
+|---|---|---|---|---|
+| v1 | DA 0.6, no ionosphere | 0.09 % | 0.95 % | 1.28 M |
+| v3 | DA 0.6, ionosphere against the reference (2026-06-19 not corrected) | **0.60 %** | 0.27 % | 1.28 M |
+| v4 | DA 0.4 (owner), chained ionosphere | 0.21 % | 0.87 % | 641 k (293 k DS) |
+| v5 | v4 + `unwrap_patch_cycles = "spatial"`, `scla_deramp = "auto"`, `ramp_auto_allow_planar` | 0.15 % | 1.09 % | 641 k |
+
+  v4 kept a NW block ~1 cycle off on three steps and a W-E velocity ramp (−200..+150 mm/yr, ionosphere left after
+  the chained plane, amplified by a 4-month series); v5 removed both (the NW corner keeps ±50 mm around 2026-09-23,
+  opposite on the two steps: a one-date local delay, not a cycle). Velocities at the sites (30 m): −5..−15 mm/yr
+  over 4 months, not yet a rate.

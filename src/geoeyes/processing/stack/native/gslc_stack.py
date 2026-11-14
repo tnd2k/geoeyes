@@ -97,9 +97,78 @@ def corrupt_dates(read, dates: list[date], margin: float = BAD_DATE_MARGIN) -> d
     return out
 
 
+def _split_spectrum(st, scenes, dates, reference, offsets, shape, xs, ys, ref, pol, model, smooth_m, cell_m,
+                    min_cross) -> None:
+    """Main band / side band split-spectrum on every date (see ``build_gslc_stack``)."""
+    from geoeyes.processing.stack.native import iono
+    from geoeyes.sensors.nisar.gslc import band_frequency, read_on_grid
+    ny, nx = shape
+    fa, fb = band_frequency(scenes[reference], "A"), band_frequency(scenes[reference], "B")
+    if fb is None:
+        raise DataError(f"ionosphere: {scenes[reference].name} has no frequency B (side band): subset it with B")
+    looks = (max(1, round(cell_m / abs(ref.dy))), max(1, round(cell_m / ref.dx)))
+    log.info("ionosphere: split-spectrum main band %.1f MHz / side band %.1f MHz, cells %d x %d px (%.0f m), model %s",
+             fa / 1e6, fb / 1e6, *looks, cell_m, model)
+    st.allocate("iono", ("date", "y", "x"), np.float32, chunks={"y": 512, "x": 512},
+                attrs={"units": "rad", "note": "ionospheric phase at frequency A removed from slc (main / side band "
+                                               "split-spectrum)"})
+    # the dispersive phase of each pair of consecutive dates (12-24 days: coherent), chained to the reference: a date
+    # far from the reference (72 days on QL6 2026-06-19) has too few coherent cells against it directly
+    raw_a = {d: np.asarray(st.read("slc", date=k)) for k, d in enumerate(dates)}
+    raw_b = {d: read_on_grid(scenes[d], xs, ys, pol=pol, freq="B") for d in dates}
+
+    def pair(d0, d1):
+        area = iono.WideArea((0, ny), (0, nx), looks)
+        area.add((raw_a[d0] * np.conj(raw_a[d1])).astype(np.complex64),
+                 (raw_b[d0] * np.conj(raw_b[d1])).astype(np.complex64), 0, 0, (0, ny), (0, nx))
+        return iono.estimate_wide(area, fa, 0.0, spacing_m=(abs(ref.dy), ref.dx), rows=(0, ny), cols=(0, nx),
+                                  model=model, smooth_km=smooth_m / 1000.0, min_cross_coherence=min_cross,
+                                  freqs=(fa, fb))
+
+    steps: dict[int, np.ndarray] = {}                      # k -> phase of ifg(dates[k-1], dates[k])
+    info: dict[str, dict] = {}
+    for k in range(1, len(dates)):
+        d0, d1 = dates[k - 1], dates[k]
+        try:
+            steps[k], inf = pair(d0, d1)
+        except ValueError as exc:
+            try:                                           # bridge over the gap: ifg(d0, d1) from the reference
+                p0 = pair(reference, d0)[0] if d0 != reference else 0.0
+                p1 = pair(reference, d1)[0] if d1 != reference else 0.0
+                steps[k], inf = p1 - p0, {"bridged_by_reference": True, "error_pair": str(exc)}
+            except ValueError as exc2:
+                log.warning("%s - %s: ionosphere not estimated (%s; %s): taken as 0", d0, d1, exc, exc2)
+                steps[k], inf = np.zeros((ny, nx), np.float32), {"error": f"{exc}; {exc2}"}
+        info[f"{d0}/{d1}"] = inf
+        if "rad_per_km_az_rg" in inf:
+            log.info("%s - %s: ionosphere gradient (N-S, E-W) %s ± %s rad/km, noise %.2f rad, %d cells", d0, d1,
+                     inf["rad_per_km_az_rg"], inf["se_rad_per_km_az_rg"], inf["noise_rad"], inf["kept"])
+    ri = dates.index(reference)
+    cum = np.zeros((len(dates), ny, nx), np.float32)       # phase of ifg(dates[0], dates[k])
+    for k in range(1, len(dates)):
+        cum[k] = cum[k - 1] + steps[k]
+    for k, d in enumerate(dates):
+        phi = cum[k] - cum[ri]                             # ifg(ref, d) = ifg(d0, d) − ifg(d0, ref)
+        phi -= float(np.mean(phi))                         # a constant is nothing (the points are referenced)
+        sel = {"date": slice(k, k + 1)}
+        st.write_region("slc", (raw_a[d] * np.exp(1j * phi)).astype(np.complex64)[None], sel)
+        st.write_region("iono", phi[None].astype(np.float32), sel)
+        log.info("%s: ionosphere against %s: %.2f..%.2f rad over the window", d, reference, float(phi.min()),
+                 float(phi.max()))
+    st.update_attrs(ionosphere="split_spectrum", ionosphere_per_pair=info, ionosphere_chain="consecutive pairs",
+                    ionosphere_freqs_hz=[fa, fb], ionosphere_model=model, ionosphere_cell_m=cell_m)
+
+
 def build_gslc_stack(scenes: dict[date, Path], reference: date, dem: Dem, out: Path, *, aoi: BBox, track_id: str = "",
                      stack_id: str = "", overwrite: bool = False, pol: str = "HH", geo_spacing_m: float = 150.0,
-                     phase_sign: int = 1, sensor: str = "nisar", drop_corrupt: bool = True) -> StackStore:
+                     phase_sign: int = 1, sensor: str = "nisar", drop_corrupt: bool = True,
+                     ionosphere: str = "none", ionosphere_model: str = "plane", ionosphere_smooth_m: float = 10000.0,
+                     iono_cell_m: float = 400.0, iono_min_cross_coherence: float = 0.5) -> StackStore:
+    """``ionosphere = "split_spectrum"``: the dispersive phase of every date (against the reference) from the main
+    band (frequency A) and the side band (frequency B) of the same acquisition, ``iono.estimate_wide`` on cells of
+    ``iono_cell_m`` with ``freqs`` = (f_A, f_B), removed from ``slc`` and kept in ``iono`` (rad at f_A). The noise of
+    the estimate is ~f_B² / (f_B² − f_A²) ≈ 10 times that of the cell phases (A 1229 MHz, B 1293.5 MHz), hence the
+    coarse cells and a low-order surface."""
     from pyproj import Transformer
     from scipy.interpolate import RegularGridInterpolator
 
@@ -208,6 +277,11 @@ def build_gslc_stack(scenes: dict[date, Path], reference: date, dem: Dem, out: P
                  100 * float((block != 0).mean()))
         event(log, "progress", f"stack date {d} done", stage="build_stack", done=di + 1, total=len(dates))
     st.write("bperp", bperp, ("date",), attrs={"units": "m", "where": "stack centre"})
+    if ionosphere == "split_spectrum":
+        _split_spectrum(st, scenes, dates, reference, offsets, (ny, nx), xs, ys, ref, pol, ionosphere_model,
+                        ionosphere_smooth_m, iono_cell_m, iono_min_cross_coherence)
+    elif ionosphere != "none":
+        raise DataError(f"ionosphere {ionosphere!r}: none | split_spectrum")
     st.write("coreg_residual", np.zeros((len(dates), 2), np.float32), ("date", "axis"),
              attrs={"units": "pixels", "axis": "lines, samples", "note": "geocoded products: no coregistration"})
     return st

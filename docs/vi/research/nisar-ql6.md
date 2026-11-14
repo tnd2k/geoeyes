@@ -64,3 +64,28 @@ hàm `common`), sensor `nisar` + preset, các phase acquire và build_stack. Pro
   gần như không xác định được với B⊥ −2..+62 m.
 - **Tiếp theo:** tầng điện ly split-spectrum từ frequency B (5 MHz) trong stack; các ngày từ 2026-10-21 (đã kiểm
   định, đã lọc RFI) và năm đầu xử lý lại khi có; các track asc 54 / 155.
+
+## N1b: tầng điện ly và unwrap (2026-11-15, chủ dự án)
+
+- **Băng S** (chủ dự án yêu cầu L + S): không có trên ASF (chỉ L-SAR); băng S của NISAR do ISRO phân phối
+  (Bhoonidhi), chưa rõ có phủ QL6 không (granule băng L có `jointObservation = True`). `iono.estimate_wide(freqs=…)`
+  nhận hai tần số bất kỳ, nhưng với L/S pha chéo bị cuộn: phải unwrap cả hai băng (làm khi có dữ liệu).
+- **Split-spectrum băng chính / băng phụ L** trong `gslc_stack` (`[stack] ionosphere = "split_spectrum"`): f_A 1229
+  MHz, f_B 1293,5 MHz, ô 400 m, ước lượng trên **các cặp liên tiếp** rồi cộng dồn về ngày tham chiếu (ngày cách 72
+  ngày, 2026-06-19, quá ít ô kết hợp nếu so thẳng). So với `ionospherePhaseScreen` của GUNW cặp 2026-08-30 / 09-11:
+  mô hình bậc hai r 0,92 (RMS sai khác 0,49 rad, GUNW 1,28) nhưng 2026-10-17 vọt; **mặt phẳng: r 1,00, RMS sai khác
+  0,17 rad**; đưa pha unwrap của GUNW từ 1,30 xuống 0,55 rad RMS (màn của chính GUNW: 0,54).
+- **Lỗi unwrap** (bản đồ v3 của chủ dự án: các mảng ~1 km): đo bằng bước nhảy nguyên chu kỳ (±122 mm LOS) giữa các
+  ô 300 m kề nhau, so với mức nền 0,3–0,5 / 1,6–1,8 chu kỳ:
+
+| Product | Thiết lập | ~1 chu kỳ | nền | điểm |
+|---|---|---|---|---|
+| v1 | DA 0,6, không hiệu chỉnh tầng điện ly | 0,09 % | 0,95 % | 1,28 tr |
+| v3 | DA 0,6, tầng điện ly so với ngày tham chiếu (2026-06-19 chưa hiệu chỉnh) | **0,60 %** | 0,27 % | 1,28 tr |
+| v4 | DA 0,4 (chủ dự án), tầng điện ly cộng dồn | 0,21 % | 0,87 % | 641 n (293 n DS) |
+| v5 | v4 + `unwrap_patch_cycles = "spatial"`, `scla_deramp = "auto"`, `ramp_auto_allow_planar` | 0,15 % | 1,09 % | 641 n |
+
+  v4 còn một mảng góc tây bắc lệch ~1 chu kỳ ở ba bước và ramp vận tốc tây → đông (−200..+150 mm/năm, phần tầng
+  điện ly sót lại sau mặt phẳng cộng dồn, khuếch đại vì chuỗi 4 tháng); v5 bỏ được cả hai (góc tây bắc còn ±50 mm
+  quanh 2026-09-23, ngược dấu ở hai bước: trễ cục bộ của một ngày, không phải chu kỳ). Vận tốc tại các điểm (30 m):
+  −5..−15 mm/năm trên 4 tháng, chưa phải tốc độ.
