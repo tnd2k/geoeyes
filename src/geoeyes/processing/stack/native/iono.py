@@ -146,7 +146,8 @@ class WideArea:
 
 def estimate_wide(area: WideArea, f0: float, bandwidth: float, *, spacing_m: tuple[float, float],
                   rows: tuple[int, int], cols: tuple[int, int], model: str = "local", smooth_km: float = 10.0,
-                  min_cross_coherence: float = 0.7) -> tuple[np.ndarray, dict]:
+                  min_cross_coherence: float = 0.7,
+                  freqs: tuple[float, float] | None = None) -> tuple[np.ndarray, dict]:
     """Ionospheric phase (rad, at f0) of the merged ``rows`` × ``cols`` crop, from the sums of ``area``.
 
     Fitted by weighted least squares (weights g²/(1−g²) of the sub-band cross coherence g, cells beyond 3 MAD
@@ -157,12 +158,16 @@ def estimate_wide(area: WideArea, f0: float, bandwidth: float, *, spacing_m: tup
       centre: the dusk ionosphere over Hanoi has structure at 10–30 km that a surface over the whole bursts
       smooths away, while the crop alone (~15 km) is too noisy;
     * "quadratic" or "plane": over the whole bursts;
-    * "smooth": a Gaussian surface of ``smooth_km``."""
+    * "smooth": a Gaussian surface of ``smooth_km``.
+
+    ``freqs`` = (f_L, f_H): two separately acquired bands instead of the sub-bands of one (NISAR: the 20 MHz main band
+    at 1229 MHz and the 5 MHz side band at 1293.5 MHz, or L and S band); ``area`` then holds the f_L interferogram as
+    ``low`` and the f_H one as ``high``, and the phase is returned at ``f0`` (normally f_L)."""
     from scipy.interpolate import RegularGridInterpolator
     from scipy.ndimage import gaussian_filter
 
     from geoeyes.processing.ps.unwrap.irls import irls_unwrap_weighted
-    fl, fh, _ = subbands(f0, bandwidth)
+    fl, fh = freqs if freqs is not None else subbands(f0, bandwidth)[:2]
     shape = (area.ny, area.nx)
     low, cross = area.low.reshape(shape), area.cross.reshape(shape)
     with np.errstate(invalid="ignore", divide="ignore"):

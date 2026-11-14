@@ -281,6 +281,8 @@ def _fingerprint(ctx, sigs: dict[str, str]) -> str:
         p["corridor"] = digest(corr)
     if ctx.cfg.stack.dem_fill != "copernicus-30" and str(ctx.cfg.stack.dem).startswith(("gem-15-", "lidar-")):
         p["dem_fill"] = ctx.cfg.stack.dem_fill       # the GLO-30 fill (the only one before the option) keeps it
+    if ctx.track.sensor is Sensor.NISAR and ctx.cfg.stack.ionosphere != "none":    # S1: handled by its reuse key
+        p["ionosphere"] = [ctx.cfg.stack.ionosphere, ctx.cfg.stack.ionosphere_model, ctx.cfg.stack.ionosphere_smooth_m]
     if ctx.cfg.stack.coreg_model != "constant":      # stacks built before the option keep their fingerprint
         p["coreg_model"] = ctx.cfg.stack.coreg_model
     if ctx.cfg.stack.coreg_oversample != 1 and ctx.track.sensor in STRIPMAP_KERNEL_SENSORS:   # default: unchanged
@@ -458,8 +460,10 @@ def _build(ctx, t, dem, aoi, out, prev, keep):
         from geoeyes.processing.stack.native.gslc_stack import build_gslc_stack
         from geoeyes.sensors.nisar.acquire import scene_file
         files = {d: scene_file(p) for d, p in t["scenes"].items()}
+        s = ctx.cfg.stack
         return build_gslc_stack(files, t["reference"], dem, out, aoi=aoi, track_id=ctx.track_id,
-                                stack_id=t["stack_id"], overwrite=True)
+                                stack_id=t["stack_id"], overwrite=True, ionosphere=s.ionosphere,
+                                ionosphere_model=s.ionosphere_model, ionosphere_smooth_m=s.ionosphere_smooth_m)
     from geoeyes.processing.stack.native.stripmap import Scene, build_stripmap_stack
     scenes = {}
     for d, p in t["scenes"].items():
