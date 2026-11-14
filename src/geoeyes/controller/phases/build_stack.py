@@ -24,6 +24,9 @@ FINGERPRINT_ATTR = "build_fingerprint"
 # docs/en/research/resampling-kernel.md)
 STRIPMAP_KERNEL_SENSORS = (Sensor.COSMO_SKYMED, Sensor.CAPELLA, Sensor.ICEYE)
 SIGNATURES_ATTR = "scene_signatures"
+# when the store was last (re)built: a forced rebuild with the same configuration and scenes still writes other
+# data (a geometry / coregistration code change), so the PS step-1 key (ps.runner.stack_identity) includes it
+BUILT_ATTR = "build_completed"
 _DATE_DIR = re.compile(r"^(\d{8})")
 
 
@@ -371,8 +374,10 @@ def run(ctx) -> dict:
         raise
     if prev is not None:
         shutil.rmtree(prev.path)
+    from datetime import UTC, datetime
     st.update_attrs(
-        **{FINGERPRINT_ATTR: fingerprint(ctx), SIGNATURES_ATTR: signatures(ctx)})
+        **{FINGERPRINT_ATTR: fingerprint(ctx), SIGNATURES_ATTR: signatures(ctx),
+           BUILT_ATTR: datetime.now(UTC).isoformat(timespec="seconds")})
     if ctx.track.sensor is not Sensor.SENTINEL1:     # the Stack tab's check (a minute; Sentinel-1 stacks are large)
         try:
             from geoeyes.processing.stack.qc import stack_qc

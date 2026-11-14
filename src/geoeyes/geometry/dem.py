@@ -87,12 +87,36 @@ class Dem:
     source: str
     geoid: Geoid | None = None
 
+    def _voids(self, order: int):
+        """(grid with the voids filled by the nearest height, void mask grown to the interpolation support) or
+        (height, None) without voids; cached per height array and order."""
+        key = (id(self.height), order)
+        cache = self.__dict__.setdefault("_void_cache", {})
+        if key not in cache:
+            void = np.isnan(self.height)
+            if not void.any():
+                cache[key] = (self.height, None)
+            else:
+                from scipy.ndimage import binary_dilation, distance_transform_edt
+                idx = distance_transform_edt(void, return_distances=False, return_indices=True)
+                filled = self.height[tuple(idx)]
+                grow = binary_dilation(void, iterations=order - 1) if order > 1 else void
+                cache[key] = (filled, grow.astype(np.float32))
+        return cache[key]
+
     def orthometric(self, lat, lon, order: int = 1) -> np.ndarray:
+        """Height at (lat, lon); NaN where a void enters the interpolation. The voids used to be a -1e4 sentinel
+        cut at -1e3, which let a void with weight < ~0.27 through as a wrong height (Mexico City, GEM-15: 121 m and
+        -542 m next to 2225 m ground)."""
         lat, lon = np.broadcast_arrays(np.asarray(lat, float), np.asarray(lon, float))
         r = (self.lat0 - lat) / self.dlat
         c = (lon - self.lon0) / self.dlon
-        h = _sample(np.nan_to_num(self.height, nan=-1e4), r, c, order=order, mode="constant", cval=np.nan)
-        return np.where(h < -1e3, np.nan, h)       # a void in the neighbourhood -> NaN
+        grid, void = self._voids(order)
+        h = _sample(grid, r, c, order=order, mode="constant", cval=np.nan)
+        if void is not None:
+            touched = _sample(void, r, c, order=1, mode="constant", cval=0.0)
+            h = np.where(touched > 0, np.nan, h)    # a void in the neighbourhood -> NaN
+        return h
 
     def ellipsoidal(self, lat, lon, order: int = 1) -> np.ndarray:
         h = self.orthometric(lat, lon, order)

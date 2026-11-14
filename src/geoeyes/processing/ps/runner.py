@@ -310,8 +310,11 @@ def run(store, out_dir: str | Path, table: dict[str, Any] | None = None, *, da_m
 def stack_identity(attrs, slc_var: str) -> dict:
     """What makes step 1 differ on the same stack path: a rebuilt stack, phase linking run again."""
     from geoeyes.processing.phase_linking.runner import DONE_ATTR
-    return {"build": attrs.get("build_fingerprint"), "scenes": attrs.get("scene_signatures"),
-            "phase_linking": attrs.get(DONE_ATTR) if slc_var == "slc_linked" else None}
+    ident = {"build": attrs.get("build_fingerprint"), "scenes": attrs.get("scene_signatures"),
+             "phase_linking": attrs.get(DONE_ATTR) if slc_var == "slc_linked" else None}
+    if attrs.get("build_completed"):             # stores built before the stamp keep their old key
+        ident["built"] = attrs["build_completed"]
+    return ident
 
 
 def _candidates(ds, dates, mi, sec_ix, wl, args, log) -> dict:

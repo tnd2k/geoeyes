@@ -92,9 +92,13 @@ def rdr2geo(orbit: StateVectors, t: np.ndarray, rng: np.ndarray, dem: Dem, lat0:
                          np.ravel(lon0).astype(np.float64)[bad].copy(), max_iter, tol_h)
         for k in out:
             out[k][bad] = again[k]
+        still = ~again["converged"]
         log.warning("rdr2geo: %d / %d points did not converge on the DEM; solved on the DEM averaged over %.0f m, "
-                    "%d still not converged", bad.size, out["converged"].size, 2 * AveragedDem(dem).half,
-                    int((~again["converged"]).sum()))
+                    "%d still not converged%s", bad.size, out["converged"].size, 2 * AveragedDem(dem).half,
+                    int(still.sum()), "".join(
+                        f"; {la:.5f} N {lo:.5f} E height mismatch {m:+.2f} m"
+                        for la, lo, m in zip(again["lat"][still], again["lon"][still],
+                                             again["height_mismatch"][still], strict=True)))
     return {k: (v.reshape(*shape, 3) if k == "xyz" else v.reshape(shape)) for k, v in out.items()}
 
 
