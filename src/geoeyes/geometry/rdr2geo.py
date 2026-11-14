@@ -45,6 +45,30 @@ def _solve_llh_fixed_h(sat, vel, rng, lat, lon, h, iters: int = 4):
     return lat, lon, x, f1, f2
 
 
+class AveragedDem:
+    """``dem`` seen through a box average of ``half`` metres around each point (a (2k+1)^2 stencil): the surface the
+    fallback of ``rdr2geo`` solves on where the full-resolution one does not converge (a 15 m DSM: building edges,
+    voids filled from a coarser DEM)."""
+
+    def __init__(self, dem: Dem, half: float = 150.0, k: int = 3):
+        self.dem, self.half, self.k = dem, half, k
+
+    def ellipsoidal(self, lat, lon) -> np.ndarray:
+        lat, lon = np.asarray(lat, float), np.asarray(lon, float)
+        off = np.linspace(-self.half, self.half, 2 * self.k + 1)
+        dla = off / 110_540.0
+        dlo = off[:, None] / (111_320.0 * np.cos(np.radians(lat)))[None, :]
+        acc = np.zeros(lat.shape)
+        n = np.zeros(lat.shape)
+        for a in dla:
+            for b in dlo:
+                v = self.dem.ellipsoidal(lat + a, lon + b)
+                good = np.isfinite(v)
+                acc[good] += v[good]
+                n += good
+        return np.where(n > 0, acc / np.maximum(n, 1), np.nan)
+
+
 def rdr2geo(orbit: StateVectors, t: np.ndarray, rng: np.ndarray, dem: Dem, lat0: np.ndarray, lon0: np.ndarray,
             *, max_iter: int = 40, tol_h: float = 0.05) -> dict[str, np.ndarray]:
     """Ground points for radar coordinates. ``t`` orbit seconds, ``rng`` slant range (m), any shape.
@@ -53,12 +77,28 @@ def rdr2geo(orbit: StateVectors, t: np.ndarray, rng: np.ndarray, dem: Dem, lat0:
     iteration h <- DEM(p(h)) oscillates (the ground point moves along the range sphere faster than
     the DEM height changes); damping the update makes it contract. Returns lat, lon, h (ellipsoidal),
     xyz (ECEF), a converged mask and the final DEM-height mismatch.
+
+    Points that still do not converge are solved again on the DEM averaged over ~300 m (``AveragedDem``): a
+    stopped iteration leaves a height tens of metres off (Mexico City, GEM-15 DSM: -105 m), and a coarse
+    geometry grid (TOPS: one node per 32 x 128 pixels) splines it over a few hundred metres of pixels.
     """
     shape = np.shape(t)
-    t = np.ravel(t).astype(np.float64)
-    rng = np.ravel(rng).astype(np.float64)
-    lat = np.ravel(lat0).astype(np.float64).copy()
-    lon = np.ravel(lon0).astype(np.float64).copy()
+    out = _rdr2geo(orbit, np.ravel(t).astype(np.float64), np.ravel(rng).astype(np.float64), dem,
+                   np.ravel(lat0).astype(np.float64).copy(), np.ravel(lon0).astype(np.float64).copy(), max_iter, tol_h)
+    bad = np.flatnonzero(~out["converged"])
+    if bad.size:
+        t1, r1 = np.ravel(t).astype(np.float64)[bad], np.ravel(rng).astype(np.float64)[bad]
+        again = _rdr2geo(orbit, t1, r1, AveragedDem(dem), np.ravel(lat0).astype(np.float64)[bad].copy(),
+                         np.ravel(lon0).astype(np.float64)[bad].copy(), max_iter, tol_h)
+        for k in out:
+            out[k][bad] = again[k]
+        log.warning("rdr2geo: %d / %d points did not converge on the DEM; solved on the DEM averaged over %.0f m, "
+                    "%d still not converged", bad.size, out["converged"].size, 2 * AveragedDem(dem).half,
+                    int((~again["converged"]).sum()))
+    return {k: (v.reshape(*shape, 3) if k == "xyz" else v.reshape(shape)) for k, v in out.items()}
+
+
+def _rdr2geo(orbit, t, rng, dem, lat, lon, max_iter, tol_h) -> dict[str, np.ndarray]:
     sat, vel = orbit.interpolate(t)
     h = np.nan_to_num(dem.ellipsoidal(lat, lon), nan=0.0)
     relax = np.ones_like(h)
@@ -80,10 +120,7 @@ def rdr2geo(orbit: StateVectors, t: np.ndarray, rng: np.ndarray, dem: Dem, lat0:
     lat, lon, x, f1, f2 = _solve_llh_fixed_h(sat, vel, rng, lat, lon, h)
     mismatch = np.nan_to_num(dem.ellipsoidal(lat, lon), nan=h) - h
     ok = (np.abs(f1) < 0.01) & (np.abs(f2) < 0.01) & (np.abs(mismatch) < 10 * tol_h)
-    if not ok.all():
-        log.warning("rdr2geo: %d / %d points did not converge", (~ok).sum(), ok.size)
-    out = {"lat": lat, "lon": lon, "h": h, "xyz": x, "converged": ok, "height_mismatch": mismatch}
-    return {k: (v.reshape(*shape, 3) if k == "xyz" else v.reshape(shape)) for k, v in out.items()}
+    return {"lat": lat, "lon": lon, "h": h, "xyz": x, "converged": ok, "height_mismatch": mismatch}
 
 
 def geo2rdr(orbit: StateVectors, xyz: np.ndarray, t_guess) -> tuple[np.ndarray, np.ndarray]:
