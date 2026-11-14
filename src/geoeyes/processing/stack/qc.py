@@ -244,6 +244,9 @@ def stack_qc(store: Path, out: Path | None = None, *, size: int = 1200, crop: in
     # the linked SLC only once phase linking is done: a run stopped (or still running) leaves slc_linked partly
     # written (zeros), and its "linked coherence" read 0.0 on every date (hanoi_csk_quangan_gem15, 2026-11-14)
     linked = "slc_linked" in ds and bool(ds.attrs.get("phase_linking_done"))
+    if not linked:                                   # images of an earlier (or unfinished) linking are not shown
+        for f in [*out.glob("ifgL_*.png"), *out.glob("cohL_*.png"), out / "pl_tcoh.png"]:
+            f.unlink(missing_ok=True)
     if linked:
         tc = ds["pl_temporal_coherence"].values if "pl_temporal_coherence" in ds else None
         if tc is not None:
