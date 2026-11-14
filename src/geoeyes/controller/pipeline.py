@@ -129,7 +129,20 @@ class PhaseLinking(Phase):
         return st.exists() and pl.is_done(ctx.cfg, st)
 
     def run(self, ctx):
-        return pl.run(ctx.cfg, _store(ctx), force=True) or {}
+        out = pl.run(ctx.cfg, _store(ctx), force=True) or {}
+        # the Stack tab's check again, now with the linked interferograms and coherence (the one of build_stack
+        # was made before the linking; Sentinel-1 stacks are large and keep their on-demand check)
+        from geoeyes.config.schema import Sensor
+        if ctx.track.sensor is not Sensor.SENTINEL1:
+            try:
+                from geoeyes.processing.stack.qc import stack_qc
+                s = stack_qc(_store(ctx))
+                log.info("stack check after phase linking: linked coherence %s",
+                         "/".join(f"{r.get('coherence_linked_mean', float('nan')):.2f}" for r in s["dates"]
+                                  if not r["reference"]))
+            except Exception as exc:                 # the check must not fail the phase
+                log.warning("stack check after phase linking failed: %s", exc)
+        return out
 
 
 class PointEngine(Phase):
