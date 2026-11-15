@@ -170,34 +170,10 @@ def _gunw_iono(st, scenes, dates, reference, shape, xs, ys, ref, lon, lat, pol) 
     cache = Path(scenes[reference]).parent.parent / "gunw_iono"
     sess = session()
     log.info("ionosphere: GUNW screens, %d pairs of track %d frame %d on ASF", len(pairs), ref.track, ref.frame)
-    # a pair NISAR has not processed yet (the latest date of a track, 2026-10) gets the main / side band estimate of
-    # the GSLC window: noisier than the GUNW screen on dawn passes, but on dusk passes (up to 13 rad) leaving the date
-    # out of the correction made a W-E ramp of 40-60 mm (HCMC desc 47 2026-10-27)
-    from geoeyes.processing.stack.native import iono
-    from geoeyes.sensors.nisar.gslc import band_frequency, read_on_grid
-    fa, fb = band_frequency(scenes[reference], "A"), band_frequency(scenes[reference], "B")
-    looks = (max(1, round(400.0 / abs(ref.dy))), max(1, round(400.0 / ref.dx)))
-
-    def fallback(d0, d1):
-        if fb is None or d0 not in scenes or d1 not in scenes or d0 not in dates or d1 not in dates:
-            return None
-        a0, a1 = (np.asarray(st.read("slc", date=dates.index(d))) for d in (d0, d1))
-        b0, b1 = (read_on_grid(scenes[d], xs, ys, pol=pol, freq="B") for d in (d0, d1))
-        area = iono.WideArea((0, ny), (0, nx), looks)
-        area.add((a0 * np.conj(a1)).astype(np.complex64), (b0 * np.conj(b1)).astype(np.complex64), 0, 0, (0, ny),
-                 (0, nx))
-        try:
-            phi, inf = iono.estimate_wide(area, fa, 0.0, spacing_m=(abs(ref.dy), ref.dx), rows=(0, ny),
-                                          cols=(0, nx), model="plane", min_cross_coherence=0.5, freqs=(fa, fb))
-        except ValueError as exc:
-            log.warning("%s - %s: no GUNW pair and no split-spectrum estimate (%s)", d0, d1, exc)
-            return None
-        log.info("%s - %s: no GUNW pair: main / side band estimate (gradient %s rad/km)", d0, d1,
-                 inf["rad_per_km_az_rg"])
-        return phi
-
-    phis, info = gunw.chain(dates, reference, pairs, lambda g: gunw.iono_screen(g, xs, ys, cache, pol=pol, sess=sess),
-                            fallback=fallback)
+    # the dates without a chain were left out before the store was made (build_gslc_stack, gunw.reachable): neither
+    # leaving them uncorrected (HCMC desc 47 2026-10-27: a 40-60 mm W-E ramp) nor the main / side band estimate of the
+    # pair (QL6 desc 76 2026-10-29: velocity NMAD 20.9 -> 37.6 mm/yr) was acceptable
+    phis, info = gunw.chain(dates, reference, pairs, lambda g: gunw.iono_screen(g, xs, ys, cache, pol=pol, sess=sess))
     st.allocate("iono", ("date", "y", "x"), np.float32, chunks={"y": 512, "x": 512},
                 attrs={"units": "rad", "note": "ionospheric phase at frequency A removed from slc (NISAR GUNW "
                                                "ionospherePhaseScreen of the consecutive pairs, chained)"})
@@ -265,6 +241,22 @@ def build_gslc_stack(scenes: dict[date, Path], reference: date, dem: Dem, out: P
         dates = [d for d in dates if d not in left_out]
         if len(dates) < 3:
             raise DataError(f"{len(dates)} sound date(s) left, at least 3 needed")
+    if ionosphere == "gunw":                               # dates NISAR has no GUNW chain for yet: out until it has
+        from pyproj import Transformer as _T
+
+        from geoeyes.sensors.nisar import gunw
+        tr = _T.from_crs(ref.epsg, 4326, always_xy=True)
+        (w_, e_), (n_, s_) = tr.transform([x0, x0 + ref.dx * nx], [y0, y0 + ref.dy * ny])
+        pairs = gunw.search((min(w_, e_), min(s_, n_), max(w_, e_), max(s_, n_)), track=ref.track, frame=ref.frame)
+        ok = gunw.reachable(dates, reference, pairs)
+        for d in dates:
+            if d not in ok:
+                left_out[d] = ("no GUNW chain to the reference yet (the ionosphere cannot be removed): out until "
+                               "NISAR processes the pair")
+                log.warning("%s left out: %s", d, left_out[d])
+        dates = [d for d in dates if d in ok]
+        if len(dates) < 3:
+            raise DataError(f"{len(dates)} date(s) with a GUNW chain, at least 3 needed")
 
     # full-resolution coordinates and heights
     xs, ys = x0 + ref.dx * np.arange(nx), y0 + ref.dy * np.arange(ny)

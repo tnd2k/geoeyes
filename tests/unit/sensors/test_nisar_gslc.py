@@ -175,6 +175,8 @@ def test_gunw_chain_through_a_left_out_date_and_a_break():
                         fallback=lambda a, b: np.full((2, 2), 10.0, np.float32))
     assert np.allclose(out2[d[4]], 2.0 + 3.0 + 10.0) and np.allclose(out2[d[5]], 2.0 + 3.0 + 10.0 + 5.0)
     assert "fallback" in info2[f"{d[3]}/{d[4]}"]
+    from geoeyes.sensors.nisar.gunw import reachable
+    assert reachable(stack_dates, d[1], pairs) == {d[0], d[1], d[3]}
 
 
 def test_corrupt_date_found_by_the_pair_over_it():

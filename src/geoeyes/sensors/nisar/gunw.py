@@ -86,6 +86,19 @@ def iono_screen(g: GunwRef, xs: np.ndarray, ys: np.ndarray, cache: Path, pol: st
     return out
 
 
+def reachable(dates: list[date], reference: date, pairs: list[GunwRef]) -> set[date]:
+    """The stack dates joined to the reference by consecutive GUNW pairs (a date without one: NISAR has not
+    processed the pair yet, typically the latest acquisition of a track)."""
+    nodes = sorted({d for g in pairs for d in (g.reference, g.secondary)} | set(dates))
+    step = {(g.reference, g.secondary) for g in pairs}
+    seg, sid = {}, 0
+    for k, d in enumerate(nodes):
+        if k and (nodes[k - 1], d) not in step:
+            sid += 1
+        seg[d] = sid
+    return {d for d in dates if seg[d] == seg[reference]}
+
+
 def chain(dates: list[date], reference: date, pairs: list[GunwRef], screen,
           fallback=None) -> tuple[dict[date, np.ndarray], dict]:
     """The ionosphere of every stack date against the reference, summed along the consecutive GUNW pairs of the track
