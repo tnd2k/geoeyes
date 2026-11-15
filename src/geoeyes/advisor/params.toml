@@ -1320,3 +1320,80 @@ risk_vi = "Các lỗi đã biết được tái tạo có chủ ý."
 typical = "n."
 typical_vi = "n."
 related = []
+
+[arcnet.enabled]
+help = "Solve the points on the edges of a network instead of unwrapping every date in space (NISAR default)"
+help_vi = "Giải các điểm trên các cạnh của một mạng thay vì unwrap từng ngày theo không gian (mặc định cho NISAR)"
+use = "Short stacks (7-10 dates) where the spatial unwrapping leaves whole-cycle blocks: on HCMC and QL6 NISAR no triangle of the network closed above π and the velocity spread dropped on all five tracks."
+use_vi = "Stack ngắn (7-10 ngày) mà unwrap theo không gian còn để lại các khối lệch nguyên chu kỳ: ở HCM và QL6 NISAR không tam giác nào của mạng khép lệch quá π và độ tản vận tốc giảm trên cả năm track."
+risk = "One point per cell and only the points tied to the main network: fewer points than the ps engine; long-wave atmosphere is not removed."
+risk_vi = "Mỗi ô một điểm và chỉ các điểm nối được vào mạng chính: ít điểm hơn engine ps; khí quyển bước sóng dài không được loại."
+typical = "true for NISAR (preset), false elsewhere."
+typical_vi = "true cho NISAR (preset), false cho các cảm biến khác."
+related = ["arcnet.reference", "arcnet.cell_m", "arcnet.edge_max_m"]
+
+[arcnet.reference]
+help = "Lon, lat of the stable reference area of the network (empty: [ps] ref_centre_lonlat, else the network mean)"
+help_vi = "Kinh độ, vĩ độ của vùng tham chiếu ổn định của mạng (trống: [ps] ref_centre_lonlat, nếu không thì trung bình mạng)"
+use = "A stable place well inside the coherent area, so that it sits on the main network."
+use_vi = "Một vị trí ổn định nằm sâu trong vùng kết hợp tốt, để nó thuộc mạng chính."
+risk = "A reference at the edge of a gap (QL6: Mai Chau valley) ties only one side of it; a moving reference shifts the whole map."
+risk_vi = "Tham chiếu ở mép một vùng trống (QL6: thung lũng Mai Châu) chỉ nối được một phía; tham chiếu bị chuyển động làm lệch cả bản đồ."
+typical = "Empty; a GNSS station or a known stable town."
+typical_vi = "Để trống; một trạm GNSS hoặc một khu dân cư đã biết là ổn định."
+related = ["arcnet.enabled", "ps.ref_centre_lonlat"]
+
+[arcnet.cell_m]
+help = "Cell size (m): the best point of each cell joins the network"
+help_vi = "Kích thước ô (m): điểm tốt nhất của mỗi ô được đưa vào mạng"
+use = "20 m on NISAR (10 x 5 m pixels) gives 300-400 k points on a 15 x 10 km area in under a minute."
+use_vi = "20 m với NISAR (pixel 10 x 5 m) cho 300-400 nghìn điểm trên vùng 15 x 10 km trong chưa đến một phút."
+risk = "Smaller cells: more points, more edges and time; neighbouring DS of one phase-linking window share their phase."
+risk_vi = "Ô nhỏ hơn: nhiều điểm, nhiều cạnh và thời gian hơn; các DS cạnh nhau trong cùng cửa sổ phase linking dùng chung pha."
+typical = "20"
+typical_vi = "20"
+related = ["arcnet.edge_max_m"]
+
+[arcnet.edge_max_m]
+help = "Longest edge of the Delaunay network (m)"
+help_vi = "Cạnh dài nhất của mạng Delaunay (m)"
+use = "Short arcs cancel the atmosphere and the ionosphere left over; 150 m keeps the network dense in towns and on slopes."
+use_vi = "Cạnh ngắn triệt tiêu phần khí quyển và tầng điện ly còn lại; 150 m giữ mạng dày ở đô thị và trên sườn dốc."
+risk = "Longer edges carry more atmosphere and fail the γ threshold more often."
+risk_vi = "Cạnh dài hơn mang nhiều khí quyển hơn và hay trượt ngưỡng γ hơn."
+typical = "150"
+typical_vi = "150"
+related = ["arcnet.bridge_max_m", "arcnet.cell_m"]
+
+[arcnet.bridge_max_m]
+help = "Longest bridge arc tying a part cut off by a gap (valley, water) to the main network (m; 0: off)"
+help_vi = "Cạnh bắc cầu dài nhất nối một phần bị cắt bởi vùng trống (thung lũng, mặt nước) vào mạng chính (m; 0: tắt)"
+use = "Paddies and rivers split the network into parts; a part is tied when two of its bridge arcs pass the γ threshold."
+use_vi = "Ruộng và sông chia mạng thành nhiều phần; một phần được nối khi hai cạnh bắc cầu của nó vượt ngưỡng γ."
+risk = "A long bridge carries atmosphere between the two sides: one bridge error offsets the whole part."
+risk_vi = "Cạnh bắc cầu dài mang khí quyển giữa hai phía: một lỗi ở cầu làm lệch cả phần đó."
+typical = "1000"
+typical_vi = "1000"
+related = ["arcnet.edge_max_m"]
+
+[arcnet.deramp]
+help = "Ramp of the network series: none, or auto (the ramp selection of the ps engine)"
+help_vi = "Ramp của chuỗi thời gian mạng: none, hoặc auto (chọn ramp như engine ps)"
+use = "auto removes the plane of every date that is not a steady trend; the trend only with deramp_allow_planar."
+use_vi = "auto loại mặt phẳng của từng ngày không thuộc xu hướng ổn định; xu hướng chỉ bị loại khi bật deramp_allow_planar."
+risk = "A plane can be real deformation (a bowl wider than the frame)."
+risk_vi = "Một mặt phẳng có thể là biến dạng thật (vùng lún rộng hơn khung)."
+typical = "auto for NISAR (preset), none elsewhere."
+typical_vi = "auto cho NISAR (preset), none cho các cảm biến khác."
+related = ["arcnet.deramp_allow_planar", "ps.scla_deramp"]
+
+[arcnet.deramp_allow_planar]
+help = "With deramp = auto: also remove a planar velocity trend that passes the frame test"
+help_vi = "Khi deramp = auto: loại cả xu hướng vận tốc phẳng qua được kiểm tra khung"
+use = "Short NISAR stacks: the ionosphere left after the GUNW screens gives a planar velocity ramp."
+use_vi = "Stack NISAR ngắn: tầng điện ly còn lại sau màn GUNW tạo ra một ramp vận tốc phẳng."
+risk = "Removes planar deformation fields (regional tilt) as well."
+risk_vi = "Cũng loại luôn các trường biến dạng phẳng (nghiêng khu vực)."
+typical = "true for NISAR (preset), false elsewhere."
+typical_vi = "true cho NISAR (preset), false cho các cảm biến khác."
+related = ["arcnet.deramp", "ps.ramp_auto_allow_planar"]

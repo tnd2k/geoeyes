@@ -33,3 +33,11 @@ geolocate_dem_error = "off"
 unwrap_patch_cycles = "spatial"
 scla_deramp = "auto"
 ramp_auto_allow_planar = "y"
+
+[arcnet]
+# owner 2026-11-15: the arc network solution is the NISAR default (docs/en/research/nisar-ql6.md N3): on HCMC and
+# QL6 (7-10 dates) no triangle closed above π, |v| > 100 mm/yr 1.2-1.4 % against 3.5-4.3 % with the ps engine on
+# HCMC, velocity NMAD 12-24 % lower on QL6. The ramp selection as in [ps] above.
+enabled = true
+deramp = "auto"
+deramp_allow_planar = true

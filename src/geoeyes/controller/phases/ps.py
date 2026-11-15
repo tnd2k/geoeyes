@@ -1,9 +1,12 @@
 """Phase ``ps``: the point engine on a StackStore, ``ps`` (StaMPS-type, ``[ps]`` + ``[selection]``), ``ps_lite``
-(``[ps_lite]``) or ``sbas`` (``[sbas]`` + ``[network]``, method ``sbas``), on the phase-linked SLC when
+(``[ps_lite]``), ``sbas`` (``[sbas]`` + ``[network]``, method ``sbas``) or ``arcnet`` (``[arcnet] enabled``, methods
+psds / psi: the arc network solution, default for NISAR), on the phase-linked SLC when
 ``[phase_linking]`` is enabled."""
 from __future__ import annotations
 
 from pathlib import Path
+
+import numpy as np
 
 from geoeyes.config.schema import Method
 from geoeyes.controller.phases import phase_linking
@@ -15,7 +18,25 @@ def engine_of(cfg) -> str:
         return "ps_lite"
     if cfg.project.method is Method.SBAS:
         return "sbas"
+    if cfg.arcnet.enabled and cfg.project.method in (Method.PSDS, Method.PSI):
+        return "arcnet"
     return "ps"
+
+
+def arcnet_reference(cfg) -> tuple[tuple[float, float] | None, float]:
+    """``[arcnet] reference``, else ``[ps] ref_centre_lonlat`` / ``ref_radius`` (a finite radius), else None."""
+    a = cfg.arcnet
+    if a.reference is not None:
+        return tuple(a.reference), float(a.ref_radius_m)
+    ps = dict(cfg.ps)
+    c = ps.get("ref_centre_lonlat")
+    if c is not None and len(c) == 2:
+        try:
+            r = float(ps.get("ref_radius", a.ref_radius_m))
+        except (TypeError, ValueError):
+            r = float(a.ref_radius_m)
+        return (float(c[0]), float(c[1])), r if np.isfinite(r) else float(a.ref_radius_m)
+    return None, float(a.ref_radius_m)
 
 
 def run(cfg, store, out_dir: str | Path, *, engine: str | None = None, run_id: str = "", track_id: str = "",
@@ -43,6 +64,15 @@ def run(cfg, store, out_dir: str | Path, *, engine: str | None = None, run_id: s
             raise PhaseError(engine, f"{store.path}: phase linking enabled but not done with the current "
                                      "[phase_linking] parameters; run phase_linking first")
         slc_var = "slc_linked"
+    if engine == "arcnet":
+        from geoeyes.processing.arcnet.runner import run as arcnet_run
+        if from_step or stop_after:
+            raise PhaseError("ps", "PS steps (from / stop after) are steps of the ps engine, not of arcnet")
+        ref, radius = arcnet_reference(cfg)
+        sel = cfg.selection
+        return arcnet_run(store, out_dir, cfg.arcnet, da_max=sel.da_threshold,
+                          ds_min=sel.ds_coherence_min if slc_var == "slc_linked" else None, slc_var=slc_var,
+                          reference=ref, ref_radius_m=radius, run_id=run_id, track_id=track_id, psrun_id=psrun_id)
     if engine == "ps_lite":
         from geoeyes.processing.ps_lite.runner import run as ps_lite_run
         if from_step or stop_after:
@@ -50,7 +80,7 @@ def run(cfg, store, out_dir: str | Path, *, engine: str | None = None, run_id: s
         return ps_lite_run(store, out_dir, cfg.ps_lite, run_id=run_id, track_id=track_id, psrun_id=psrun_id,
                            slc_var=slc_var, weather=weather_params(cfg, cache_root))
     if engine != "ps":
-        raise PhaseError("ps", f"unknown point engine {engine!r} (ps, ps_lite, sbas)")
+        raise PhaseError("ps", f"unknown point engine {engine!r} (ps, ps_lite, sbas, arcnet)")
     from geoeyes.processing.ps.runner import run as ps_run
     sel = cfg.selection
     return ps_run(store, out_dir, dict(cfg.ps), da_max=sel.da_threshold, run_id=run_id, track_id=track_id,

@@ -64,6 +64,13 @@ FIELDS: list[tuple[str, str, str]] = [(s, k, catalog.help_of(s, k)) for s, k in 
     ("sbas", "troposphere_min_relief_m"),
     ("sbas", "dem_error"),
     ("sbas", "goldstein_alpha"),
+    ("arcnet", "enabled"),
+    ("arcnet", "reference"),
+    ("arcnet", "cell_m"),
+    ("arcnet", "edge_max_m"),
+    ("arcnet", "bridge_max_m"),
+    ("arcnet", "deramp"),
+    ("arcnet", "deramp_allow_planar"),
     ("atmosphere", "method"),
     ("atmosphere", "select"),
     ("export", "formats"),
@@ -74,7 +81,9 @@ SECTION_TITLES = {"project": "Project", "aoi": "Area of interest", "acquire": "1
                   "network": "2 · Stack: interferogram network", "stack": "2 · Stack: coregistration",
                   "phase_linking": "3 · Phase linking (distributed scatterers)",
                   "selection": "4 · PS step 1 · candidates", "atmosphere": "4 · PS step 7 · weather-model atmosphere",
-                  "sbas": "4 · SBAS (in place of PS when method = sbas)", "export": "5 · Export",
+                  "sbas": "4 · SBAS (in place of PS when method = sbas)",
+                  "arcnet": "4 · Arc network (in place of the PS engine when enabled; NISAR default)",
+                  "export": "5 · Export",
                   "report": "6 · Report",
                   "ps": "4 · Point engine (StaMPS parameters)"}
 # the [ps] table in groups, by StaMPS step: (form id, title, keys). Keys not listed land in the last group.
@@ -106,7 +115,8 @@ PS_GROUPS: list[tuple[str, str, list[str]]] = [
 ]
 # the order of the form: the pipeline; "@<id>" = a [ps] group
 ORDER = ["project", "aoi", "acquire", "network", "stack", "phase_linking", "selection", "@ps-gamma", "@ps-select",
-         "@ps-weed", "@ps-ref", "@ps-unwrap", "@ps-scla", "atmosphere", "@ps-scn", "@ps-misc", "sbas", "export",
+         "@ps-weed", "@ps-ref", "@ps-unwrap", "@ps-scla", "atmosphere", "@ps-scn", "@ps-misc", "sbas", "arcnet",
+         "export",
          "report"]
 SUGGESTIONS = {("atmosphere", "method"): ["none", "era5", "cerra", "gacos"],
                ("stack", "dem"): ["srtm-1", "copernicus-30", "gem-15-dsm", "gem-15-dtm"],
