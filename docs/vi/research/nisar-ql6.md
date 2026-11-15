@@ -175,3 +175,27 @@ Trừ cùng một mặt phẳng (robust) cho mọi bản (engine đã trừ mộ
 - Lưu ý: một điểm mỗi ô 20 m (ít điểm hơn); 31 % (desc) / 22 % (asc) số điểm không nối được về tham chiếu; σ phần dư
   cạnh (0,2–0,3 mm/năm) là quá lạc quan, các DS cùng một cửa sổ PL dùng chung pha.
 - **Điểm dừng để duyệt trước A3.**
+
+### A3 trên QL6 (2026-11-15, chủ dự án: hãy thử)
+
+Cùng script (`ql6_nisar/analyses/n3_network.py`, tham chiếu thị trấn Mai Châu r 300 m); trừ cùng một mặt phẳng cho mọi bản:
+
+| Track | cách giải | điểm | \|v\| > 100 | NMAD | NMAD ô 300 m | độ tản trong ô 300 m |
+|---|---|---|---|---|---|---|
+| desc 76 | mạng cạnh | 254 n | 12,7 % | 42,4 | 23,7 | 33,9 |
+| desc 76 | engine v1 | 625 n | 13,3 % | 48,8 | 26,7 | 37,6 |
+| asc 54 | mạng cạnh | 104 n (31 % nối được) | 7,7 % | 37,4 | 18,8 | 32,1 |
+| asc 54 | engine v1 | 1,25 tr | 9,1 % | 48,0 | 23,9 | 39,8 |
+| asc 155 | mạng cạnh | 248 n | 10,8 % | 42,5 | 25,2 | 32,9 |
+| asc 155 | engine v2 | 639 n | 9,6 % | 49,7 | 33,2 | 35,0 |
+
+- Không có lỗi khép kín, NMAD thấp hơn 12–24 %, nhưng tỷ lệ điểm nhanh hầu như không đổi: ở QL6 unwrap không phải vấn
+  đề chính. (Tỷ lệ so với 0 phụ thuộc tham chiếu: trung vị của mạng cạnh là −18..−36 mm/năm so với thung lũng Mai Châu.)
+- **Mức nhiễu nền:** phần dư của chuỗi mạng cạnh so với đường thẳng là 8,6–15,2 mm mỗi ngày (HCM 5,3–12,3), tức σ vận
+  tốc 25–46 mm/năm mỗi điểm trên 0,33 năm (HCM 18–36): NMAD chủ yếu là nhiễu này; |v| > 100 là 2–4σ.
+- Tầng đối lưu tương quan độ cao nhỏ: mỗi ngày −23..+32 mm trên 1 km độ cao; trừ một hạng vận tốc – độ cao, NMAD vẫn
+  37–42.
+- asc 54: mạng không vượt qua được thung lũng Mai Châu (ruộng, cạnh ≤ 150 m), chỉ khối phía tây nối được; cần cạnh bắc
+  cầu dài hơn hoặc tham chiếu ở giữa.
+- Kết luận: mạng cạnh không bao giờ tản hơn và loại lỗi chu kỳ khi có (HCM); ở QL6 vận tốc 4 tháng bị giới hạn bởi nhiễu
+  từng ngày, dù dùng cách giải nào.

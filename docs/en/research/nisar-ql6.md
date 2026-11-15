@@ -178,3 +178,28 @@ The same robust plane removed from every field (the engine's `scla_deramp` had r
 - Caveats: one point per 20 m cell (fewer points); 31 % (desc) / 22 % (asc) of the points not connected to the
   reference; the edge residual σ (0.2–0.3 mm/yr) is optimistic, DS of one PL window share their phase.
 - **Review gate before A3.**
+
+### A3 on QL6 (2026-11-15, owner: try it)
+
+Same script (`ql6_nisar/analyses/n3_network.py`, reference Mai Chau town r 300 m); same plane removed from every field:
+
+| Track | solution | points | \|v\| > 100 | NMAD | NMAD of 300 m cells | spread inside 300 m cells |
+|---|---|---|---|---|---|---|
+| desc 76 | network | 254 k | 12.7 % | 42.4 | 23.7 | 33.9 |
+| desc 76 | engine v1 | 625 k | 13.3 % | 48.8 | 26.7 | 37.6 |
+| asc 54 | network | 104 k (31 % connected) | 7.7 % | 37.4 | 18.8 | 32.1 |
+| asc 54 | engine v1 | 1.25 M | 9.1 % | 48.0 | 23.9 | 39.8 |
+| asc 155 | network | 248 k | 10.8 % | 42.5 | 25.2 | 32.9 |
+| asc 155 | engine v2 | 639 k | 9.6 % | 49.7 | 33.2 | 35.0 |
+
+- No closure error, NMAD 12–24 % lower, but the share of fast points barely moves: on QL6 unwrapping is not the
+  main problem. (The share against 0 depends on the reference: the network medians are −18..−36 mm/yr against the
+  valley of Mai Chau.)
+- **Noise floor:** the residuals of the network series to a line are 8.6–15.2 mm per date (HCMC 5.3–12.3), i.e. a
+  velocity σ of 25–46 mm/yr per point over 0.33 yr (HCMC 18–36): the NMAD is mostly that noise; |v| > 100 is 2–4σ.
+- Height-correlated troposphere is small: per date −23..+32 mm per km of height; removing a velocity–height term
+  leaves the NMAD at 37–42.
+- asc 54: the network does not cross the Mai Chau valley (paddies, edges ≤ 150 m), only the western block is
+  connected; longer bridging edges or a central reference would be needed.
+- Conclusion: the network solution is never worse in spread and removes cycle errors where they exist (HCMC); on QL6
+  the 4-month rates are limited by the per-date noise, whatever the solver.
