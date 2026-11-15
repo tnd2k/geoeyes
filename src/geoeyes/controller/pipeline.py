@@ -175,6 +175,12 @@ class PointEngine(Phase):
             return {"engine": engine, "version": SBAS_VERSION, "sbas": c.sbas.model_dump(mode="json"),
                     "network": c.network.model_dump(mode="json"),
                     "phase_linking": c.phase_linking.model_dump(mode="json") if c.phase_linking.enabled else None}
+        if engine == "arcnet":
+            from geoeyes.processing.arcnet.runner import ENGINE as ARCNET_VERSION
+            ref, radius = psp.arcnet_reference(c)
+            return {"engine": engine, "version": ARCNET_VERSION, "arcnet": c.arcnet.model_dump(mode="json"),
+                    "selection": c.selection.model_dump(mode="json"), "reference": [ref, radius],
+                    "phase_linking": c.phase_linking.model_dump(mode="json") if c.phase_linking.enabled else None}
         return {"engine": engine, "version": LITE_VERSION if engine == "ps_lite" else PS_VERSION,
                 # [ps] (with its defaults) only for the ps engine: a [ps] default change does not re-run ps_lite
                 "ps": fingerprint_table(c.ps) if engine == "ps" else None,

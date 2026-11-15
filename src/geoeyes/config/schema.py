@@ -264,6 +264,39 @@ class SbasSection(_Section):
     force_radius_m: float = Field(30.0, ge=0)
 
 
+class ArcnetSection(_Section):
+    """``[arcnet]``: the arc network solution (``processing.arcnet``) in place of the ps engine when ``enabled``
+    (methods psds / psi): Delaunay edges between the points (PS by ``[selection] da_threshold``, DS by
+    ``ds_coherence_min`` on the phase-linked SLC), the velocity difference of every edge from its wrapped phase by a
+    periodogram, integrated over the network. No date is unwrapped in space. Default for NISAR (preset): on 7-10
+    date stacks it removed the cycle errors of the spatial unwrapping (docs/en/research/nisar-ql6.md N3)."""
+
+    enabled: bool = False
+    cell_m: float = Field(20.0, gt=0)                  # one point (the best) per cell
+    edge_max_m: float = Field(150.0, gt=0)             # Delaunay edges up to this length: short arcs
+    bridge_max_m: float = Field(1000.0, ge=0)          # parts cut off by gaps tied by arcs up to this (0: off)
+    bridge_links: int = Field(6, ge=2)                 # candidate bridge arcs per part (2 must pass)
+    bridge_min_points: int = Field(50, ge=1)           # smaller parts are not bridged
+    v_max_mm_yr: float = Field(600.0, gt=0)            # periodogram range of the edge velocity difference
+    v_step_mm_yr: float = Field(1.0, gt=0)
+    # height term of the edges: "auto" = ±60 m when 30 m of height is worth more than 0.5 rad on some date
+    # (C band); off at L band (NISAR: kh ~0.003 rad/m)
+    dh_max_m: float | Literal["auto"] = "auto"
+    dh_step_m: float = Field(2.0, gt=0)
+    false_alarm: float = Field(0.01, gt=0, lt=0.5)     # share of random arcs above the γ threshold
+    outlier_sigma: float = Field(3.0, gt=0)            # edges with larger residuals dropped, solve repeated
+    # temporal coherence of a point's series against its line; "auto": the γ random phases reach on these dates
+    # (the edge threshold). Below it the phase noise of some date reached ±π and wrapped: a one-date step of ~0.9
+    # cycle (hundreds of mm/yr over a short series). A real one-date event (a slide) is left out as well
+    min_point_coherence: float | Literal["auto"] = "auto"
+    # lon, lat of a stable area (radius ref_radius_m); None: [ps] ref_centre_lonlat / ref_radius when set, else
+    # the mean of the network
+    reference: tuple[float, float] | None = None
+    ref_radius_m: float = Field(300.0, gt=0)
+    deramp: Literal["none", "auto"] = "none"           # "auto": the ramp selection of the ps engine on the series
+    deramp_allow_planar: bool = False
+
+
 class PsLiteSection(_Section):
     """Capella workflow (ADR-020); names and defaults of ``modules.ps_stack.run_stack``."""
 
@@ -409,6 +442,7 @@ class ProjectConfig(_Section):
     ps: dict[str, Any] = {}
     ps_lite: PsLiteSection = PsLiteSection()
     sbas: SbasSection = SbasSection()
+    arcnet: ArcnetSection = ArcnetSection()
     ps_update: PsUpdateSection = PsUpdateSection()
     atmosphere: AtmosphereSection = AtmosphereSection()
     postprocess: PostprocessSection = PostprocessSection()
