@@ -199,3 +199,40 @@ Cùng script (`ql6_nisar/analyses/n3_network.py`, tham chiếu thị trấn Mai 
   cầu dài hơn hoặc tham chiếu ở giữa.
 - Kết luận: mạng cạnh không bao giờ tản hơn và loại lỗi chu kỳ khi có (HCM); ở QL6 vận tốc 4 tháng bị giới hạn bởi nhiễu
   từng ngày, dù dùng cách giải nào.
+
+### Engine `[arcnet]`, mặc định cho NISAR (2026-11-15, chủ dự án)
+
+`processing/arcnet` (solve.py, runner.py), `[arcnet] enabled = true` trong preset NISAR (ramp auto, cho phép loại xu
+hướng phẳng như `[ps]`). So với bản thử:
+
+- **Tham chiếu** áp dụng bằng giá trị trung bình sau khi giải: ghim từng điểm tham chiếu về 0 đẩy nhiễu riêng của chúng
+  vào các cạnh xung quanh, phép thử ngoại lai bỏ các cạnh đó và vùng tham chiếu bị tách khỏi mạng.
+- **Ngưỡng sàn ngoại lai** tính từ các ngày (sai số vận tốc cạnh ứng với π/4 rad mỗi ngày, ~40–50 mm/năm ở băng L trên
+  4 tháng): σ robust của phần dư chỉ 0,3–0,4 mm/năm (các DS cùng cửa sổ PL dùng chung pha) và dùng một mình đã bỏ 10 %
+  cạnh của asc 54, cắt mạng làm đôi (109 n → 263 n điểm nối được khi có ngưỡng sàn); vòng nào cắt hơn 5 % số điểm bị
+  huỷ.
+- **Cạnh bắc cầu** tới 1 km qua các vùng trống (38–77 cầu mỗi track QL6).
+- **Hiệu chỉnh nguyên chu kỳ** cho giá trị (cạnh, ngày), trên phần thay đổi so với ngày đầu (pha hằng của các điểm tán xạ
+  có thể khép một tam giác ở 2π mọi ngày): 17–482 giá trị được sửa.
+- **Chủ dự án: vẫn còn vận tốc −500..−600 mm/năm.** Đó là bước nhảy một ngày 93–112 mm (≈ λ/2 = 121 mm, 0,8–0,9 chu
+  kỳ) ở 2–3 ngày (desc 76: 01/07, 18/08; asc 54: 29/06), 88–96 % là DS rừng ở độ cao lớn, không do màn GUNW (trơn:
+  ≤ 0,06 rad trên 4 px). Nhiễu pha của điểm chạm ±π ở ngày đó và cuộn sang phía bên kia trên mọi cạnh của nó như nhau
+  (nên tam giác vẫn khép); chuỗi 0,33 năm biến bước nhảy đó thành ±300–900 mm/năm. Sửa: độ nhất quán thời gian của mỗi
+  chuỗi so với đường thẳng của nó, ngưỡng = γ mà pha ngẫu nhiên đạt được với các ngày đó (ngưỡng của cạnh, 0,79–0,94).
+  Một sự kiện thật xảy ra trong một ngày cũng bị loại.
+
+| Track | engine | ngày | điểm | \|v − trung vị\| > 100 | > 200 | min / max |
+|---|---|---|---|---|---|---|
+| QL6 desc 76 | arcnet | 9 | 219 n | 6,1 % | 0,17 % | −422 / 273 |
+| QL6 desc 76 | ps | 9 | 625 n | 15,7 % | 2,35 % | −438 / 440 |
+| QL6 asc 54 | arcnet | 10 | 232 n | 4,4 % | 0,21 % | −403 / 392 |
+| QL6 asc 54 | ps | 10 | 1,25 tr | 9,7 % | 1,06 % | −524 / 483 |
+| QL6 asc 155 | arcnet | 8 | 195 n | 5,4 % | 0,25 % | −356 / 323 |
+| QL6 asc 155 | ps | 9 | 639 n | 10,8 % | 1,96 % | −573 / 538 |
+| HCM desc 47 | arcnet | 10 | 257 n | 0,37 % | 0,006 % | −490 / 189 |
+| HCM desc 47 | ps | 10 | 1,22 tr | 3,1 % | 0,48 % | −558 / 451 |
+| HCM asc 155 | arcnet | 6 | 307 n | 3,8 % | 0,04 % | −399 / 265 |
+| HCM asc 155 | ps | 7 | 1,74 tr | 3,4 % | 0,96 % | −656 / 645 |
+
+QL6 asc 155 / HCM asc 155 có ít ngày hơn trước: ảnh mới (03/11/2026) làm stack được dựng lại và các ngày chưa có chuỗi
+GUNW (22/10, 03/11) chờ NISAR ghép cặp.

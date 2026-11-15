@@ -203,3 +203,40 @@ Same script (`ql6_nisar/analyses/n3_network.py`, reference Mai Chau town r 300 m
   connected; longer bridging edges or a central reference would be needed.
 - Conclusion: the network solution is never worse in spread and removes cycle errors where they exist (HCMC); on QL6
   the 4-month rates are limited by the per-date noise, whatever the solver.
+
+### Engine `[arcnet]`, NISAR default (2026-11-15, owner)
+
+`processing/arcnet` (solve.py, runner.py), `[arcnet] enabled = true` in the NISAR preset (ramp auto with the planar
+trend allowed, as `[ps]`). On top of the prototype:
+
+- **Reference** applied by its mean after the solve: pinning every reference point to 0 pushed their own noise into
+  the edges around them, which the outlier test removed, cutting the reference area off.
+- **Outlier floor** from the dates (edge-rate error of π/4 rad per date, ~40–50 mm/yr at L band over 4 months): the
+  robust σ of the residuals is 0.3–0.4 mm/yr (DS of one PL window share their phase) and alone removed 10 % of the
+  edges of asc 54, cutting the network in half (109 k → 263 k points connected with the floor); a round that cuts
+  more than 5 % of the points off is undone.
+- **Bridges** up to 1 km across gaps (38–77 per QL6 track).
+- **Integer-cycle correction** of the arc-date values, on the change since the first date (the constant phases of
+  the scatterers may close a triangle on 2π at every date): 17–482 arc-dates moved.
+- **Owner: velocities of −500..−600 mm/yr remain.** They were one-date steps of 93–112 mm (≈ λ/2 = 121 mm,
+  0.8–0.9 cycle) on 2–3 dates (desc 76: 07-01, 08-18; asc 54: 06-29), 88–96 % on forest DS at height, not the GUNW
+  screens (smooth: ≤ 0.06 rad per 4 px). The phase noise of the point reached ±π on that date and wrapped to the
+  other side on all its arcs alike (so the triangles still close); a 0.33-year series turns the step into
+  ±300–900 mm/yr. Fix: the temporal coherence of each series against its line, threshold = the γ random phases reach
+  on those dates (the edge threshold, 0.79–0.94). A real one-date event is left out as well.
+
+| Track | engine | dates | points | \|v − med\| > 100 | > 200 | min / max |
+|---|---|---|---|---|---|---|
+| QL6 desc 76 | arcnet | 9 | 219 k | 6.1 % | 0.17 % | −422 / 273 |
+| QL6 desc 76 | ps | 9 | 625 k | 15.7 % | 2.35 % | −438 / 440 |
+| QL6 asc 54 | arcnet | 10 | 232 k | 4.4 % | 0.21 % | −403 / 392 |
+| QL6 asc 54 | ps | 10 | 1.25 M | 9.7 % | 1.06 % | −524 / 483 |
+| QL6 asc 155 | arcnet | 8 | 195 k | 5.4 % | 0.25 % | −356 / 323 |
+| QL6 asc 155 | ps | 9 | 639 k | 10.8 % | 1.96 % | −573 / 538 |
+| HCMC desc 47 | arcnet | 10 | 257 k | 0.37 % | 0.006 % | −490 / 189 |
+| HCMC desc 47 | ps | 10 | 1.22 M | 3.1 % | 0.48 % | −558 / 451 |
+| HCMC asc 155 | arcnet | 6 | 307 k | 3.8 % | 0.04 % | −399 / 265 |
+| HCMC asc 155 | ps | 7 | 1.74 M | 3.4 % | 0.96 % | −656 / 645 |
+
+Fewer dates than before on QL6 asc 155 / HCMC asc 155: new acquisitions (2026-11-03) rebuilt the stacks and the
+dates without a GUNW chain (2026-10-22, 11-03) wait for NISAR's pairs.
