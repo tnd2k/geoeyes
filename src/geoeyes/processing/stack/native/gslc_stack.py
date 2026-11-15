@@ -170,7 +170,34 @@ def _gunw_iono(st, scenes, dates, reference, shape, xs, ys, ref, lon, lat, pol) 
     cache = Path(scenes[reference]).parent.parent / "gunw_iono"
     sess = session()
     log.info("ionosphere: GUNW screens, %d pairs of track %d frame %d on ASF", len(pairs), ref.track, ref.frame)
-    phis, info = gunw.chain(dates, reference, pairs, lambda g: gunw.iono_screen(g, xs, ys, cache, pol=pol, sess=sess))
+    # a pair NISAR has not processed yet (the latest date of a track, 2026-10) gets the main / side band estimate of
+    # the GSLC window: noisier than the GUNW screen on dawn passes, but on dusk passes (up to 13 rad) leaving the date
+    # out of the correction made a W-E ramp of 40-60 mm (HCMC desc 47 2026-10-27)
+    from geoeyes.processing.stack.native import iono
+    from geoeyes.sensors.nisar.gslc import band_frequency, read_on_grid
+    fa, fb = band_frequency(scenes[reference], "A"), band_frequency(scenes[reference], "B")
+    looks = (max(1, round(400.0 / abs(ref.dy))), max(1, round(400.0 / ref.dx)))
+
+    def fallback(d0, d1):
+        if fb is None or d0 not in scenes or d1 not in scenes or d0 not in dates or d1 not in dates:
+            return None
+        a0, a1 = (np.asarray(st.read("slc", date=dates.index(d))) for d in (d0, d1))
+        b0, b1 = (read_on_grid(scenes[d], xs, ys, pol=pol, freq="B") for d in (d0, d1))
+        area = iono.WideArea((0, ny), (0, nx), looks)
+        area.add((a0 * np.conj(a1)).astype(np.complex64), (b0 * np.conj(b1)).astype(np.complex64), 0, 0, (0, ny),
+                 (0, nx))
+        try:
+            phi, inf = iono.estimate_wide(area, fa, 0.0, spacing_m=(abs(ref.dy), ref.dx), rows=(0, ny),
+                                          cols=(0, nx), model="plane", min_cross_coherence=0.5, freqs=(fa, fb))
+        except ValueError as exc:
+            log.warning("%s - %s: no GUNW pair and no split-spectrum estimate (%s)", d0, d1, exc)
+            return None
+        log.info("%s - %s: no GUNW pair: main / side band estimate (gradient %s rad/km)", d0, d1,
+                 inf["rad_per_km_az_rg"])
+        return phi
+
+    phis, info = gunw.chain(dates, reference, pairs, lambda g: gunw.iono_screen(g, xs, ys, cache, pol=pol, sess=sess),
+                            fallback=fallback)
     st.allocate("iono", ("date", "y", "x"), np.float32, chunks={"y": 512, "x": 512},
                 attrs={"units": "rad", "note": "ionospheric phase at frequency A removed from slc (NISAR GUNW "
                                                "ionospherePhaseScreen of the consecutive pairs, chained)"})

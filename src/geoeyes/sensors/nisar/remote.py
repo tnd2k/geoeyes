@@ -27,6 +27,21 @@ def earthdata_credentials() -> tuple[str, str]:
                     f"{home / '_netrc'}")
 
 
+def retry(fn, *args, tries: int = RETRIES, **kw):
+    """``fn(*args, **kw)`` again after a dropped connection or a DNS failure, with a growing pause (an ASF search
+    failed this way on HCMC 2026-11-15)."""
+    import time
+
+    import requests
+    for k in range(tries):
+        try:
+            return fn(*args, **kw)
+        except (requests.ConnectionError, requests.Timeout, ConnectionError, TimeoutError):
+            if k == tries - 1:
+                raise
+            time.sleep(min(10 * 2 ** k, 300))
+
+
 def session():
     """An ASF session authenticated with the Earthdata login."""
     import asf_search as asf
