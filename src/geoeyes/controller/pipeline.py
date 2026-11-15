@@ -507,6 +507,13 @@ def run(cfg: ProjectConfig, project: ProjectLayout, workspace: WorkspaceLayout, 
     man.metrics = {"status": status}
     man.write(rdir)
     if any(p.get("phase") == "build_product" and p.get("status") == "done" for p in man.phases):
+        try:                                         # fast points of one track that no other track confirms
+            from geoeyes.products.cross_track import apply, latest_products
+            prods = latest_products(project.root, [t.track_id for t in cfg.tracks])
+            if len(prods) >= 2:
+                apply(prods)
+        except Exception as exc:                 # a check on top of the products: never fails the run
+            log.warning("cross-track check not done: %s", exc)
         try:                                         # the workspace catalog lists the new product
             from geoeyes.catalog import build_catalog
             build_catalog(workspace)

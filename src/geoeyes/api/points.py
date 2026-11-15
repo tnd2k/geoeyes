@@ -23,7 +23,8 @@ from geoeyes.export.styles import class_bounds, jet_r, marker_size_m
 from geoeyes.io.points import timeseries_arrays
 from geoeyes.products.builder import zero_reference
 
-CACHE_VERSION = 9                 # /8: meta tells whether the rate along the slope can be asked (vel=slope);
+CACHE_VERSION = 10                # /10: the cross-track flag of the product (unconfirmed points hidden by default)
+                                  # /8: meta tells whether the rate along the slope can be asked (vel=slope);
                                   # /9: a slope layer keeps the LOS rate and the sensitivity per point (point panel)
                                   # /5: series zero at the first date (products before geoeyes-product/3 too)
                                   # /7: class breaks over P0.1-P99.9 (end classes to min / max)
@@ -119,9 +120,10 @@ def _build(product: Path, out: Path, calib: dict | None = None, kind: str | None
     names = set(pq.read_schema(product / "points.parquet").names)
     geo = [c for c in ("heading_deg", *LOS_COLS) if c in names]
     kcols = _kind_columns(names)
+    cross = [CROSS] if CROSS in names else []
     pts = pq.read_table(product / "points.parquet",
                         columns=list(dict.fromkeys(["point_uid", "lon", "lat", "vel_los_mm_yr", *ATTRS, *geo,
-                                                    *kcols.values()])))
+                                                    *kcols.values(), *cross])))
     lon = pts["lon"].to_numpy().astype(np.float64)
     lat = pts["lat"].to_numpy().astype(np.float64)
     vel = pts["vel_los_mm_yr"].to_numpy().astype(np.float32)
@@ -148,6 +150,8 @@ def _build(product: Path, out: Path, calib: dict | None = None, kind: str | None
         for k in series:
             series[k] = series[k] + corr
     extra = {}
+    if cross:
+        extra["cross_track"] = pts[CROSS].to_numpy().astype(np.float32)
     if kind == SLOPE_KIND:
         # the point panel shows both: the LOS rate its series has, and the rate along the slope the map colours
         extra["vel_los"] = vel.astype(np.float32)
@@ -184,7 +188,8 @@ def _build(product: Path, out: Path, calib: dict | None = None, kind: str | None
             "calibration_sig": calibration_sig(calib), "calibration": calibration_brief(calib),
             "velocity_kind": kind, "velocity_kinds": list(kcols), "product_kind": product_kind,
             "downslope_available": _has_los(names),
-            "legacy_dso": kcols.get("dso") == "extra_vel_scn_mm_yr"}
+            "legacy_dso": kcols.get("dso") == "extra_vel_scn_mm_yr",
+            "cross_track_flagged": int(np.sum(extra["cross_track"] == 1)) if cross else None}
     (out / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
 
 
@@ -237,21 +242,32 @@ def meta(folder: Path) -> dict:
 HEX_SIZES = (125, 250, 500, 1000, 2000, 4000)   # m, centre to vertex: the map's hexagons when zoomed out
 
 
-def coherence_bin(folder: Path) -> bytes:
-    """float32 per point (product order, as ``points.bin``): temporal coherence, NaN where the product has none."""
+def unconfirmed(attrs: dict) -> np.ndarray:
+    """(n,) bool: the fast points of this track that no other track confirms (``products.cross_track``)."""
+    c = attrs.get("cross_track")
+    return np.zeros(attrs["vel"].shape, bool) if c is None else np.asarray(c) == 1
+
+
+def coherence_bin(folder: Path, show_unconfirmed: bool = False) -> bytes:
+    """float32 per point (product order, as ``points.bin``): temporal coherence, NaN where the product has none;
+    the points never drawn get ``HIDDEN``: no velocity, and (unless ``show_unconfirmed``) the fast points no other
+    track confirms."""
     attrs = _arrays(str(folder))[0]
     c = attrs.get("temporal_coherence")
     if c is None:
         c = np.full(attrs["vel"].shape, np.nan, np.float32)
     c = np.asarray(c, np.float32).copy()
     c[~np.isfinite(attrs["vel"])] = HIDDEN      # no velocity (downslope rate not measured): below every threshold
+    if not show_unconfirmed:
+        c[unconfirmed(attrs)] = HIDDEN
     return c.tobytes()
 
 
+CROSS = "extra_cross_track"
 HIDDEN = -5.0                    # coherence of a point the map never draws (the filter keeps -2..2 at threshold 0)
 
 
-def hexbins(folder: Path, size_m: int, coh_min: float = 0.0) -> bytes:
+def hexbins(folder: Path, size_m: int, coh_min: float = 0.0, show_unconfirmed: bool = False) -> bytes:
     """The points binned in flat-top hexagons of ``size_m`` (centre to vertex), in a local metric frame at the
     product's origin: float32 x 4 per hexagon (lon - lon0, lat - lat0, median velocity mm/yr, count). Cached next to
     the layer (``hex_<size>[_c<coh_min>].bin``), rebuilt with it. ``coh_min``: only the points with a temporal
@@ -261,7 +277,8 @@ def hexbins(folder: Path, size_m: int, coh_min: float = 0.0) -> bytes:
     coh_min = round(float(coh_min), 2)
     if not 0.0 <= coh_min <= 1.0:
         raise ValueError(f"coherence threshold {coh_min} (0-1)")
-    out = folder / (f"hex_{size_m}.bin" if coh_min <= 0 else f"hex_{size_m}_c{coh_min:.2f}.bin")
+    out = folder / ((f"hex_{size_m}.bin" if coh_min <= 0 else f"hex_{size_m}_c{coh_min:.2f}.bin")
+                    .replace(".bin", "_u.bin" if show_unconfirmed else ".bin"))
     src = folder / "meta.json"
     if out.exists() and out.stat().st_mtime >= src.stat().st_mtime:
         return out.read_bytes()
@@ -273,6 +290,8 @@ def hexbins(folder: Path, size_m: int, coh_min: float = 0.0) -> bytes:
         ok = np.isfinite(attrs["vel"])
         if coh_min > 0 and "temporal_coherence" in attrs:
             ok &= np.nan_to_num(attrs["temporal_coherence"], nan=0.0) >= coh_min
+        if not show_unconfirmed:
+            ok &= ~unconfirmed(attrs)
         lon, lat, vel = attrs["lon"][ok], attrs["lat"][ok], attrs["vel"][ok].astype(np.float64)
         kx = 111_320.0 * np.cos(np.radians(lat0))
         x, y = (lon - lon0) * kx, (lat - lat0) * 110_574.0

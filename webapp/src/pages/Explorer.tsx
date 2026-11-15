@@ -398,7 +398,7 @@ function ThemeChips({ project, product, on, toggle }: { project: string; product
 }
 
 export function Explorer({ ws }: { ws: Workspace | undefined }) {
-  const { layers, setOpacity, setMode, setCalibrated, setRange, setVel, setCohMin, toggleLayer, removeLayer, focus, setFocus, selection, select, go, showProduct, fixedRange, setFixedRange } = useApp();
+  const { layers, setOpacity, setMode, setCalibrated, setRange, setVel, setCohMin, setShowUnconfirmed, toggleLayer, removeLayer, focus, setFocus, selection, select, go, showProduct, fixedRange, setFixedRange } = useApp();
   // 3D view: terrain draped with the base map, the points on it; heights exaggerated (flat deltas)
   const [three, setThree] = usePersisted("explorer.3d", false);
   // in 3D the base map is the texture of the terrain (deck.gl), MapLibre only draws the background
@@ -467,8 +467,8 @@ export function Explorer({ ws }: { ws: Workspace | undefined }) {
 
   const data = useQueries({
     queries: layers.map((l) => ({
-      queryKey: ["layer", l.key, l.mode ?? "auto", layerReq(l)],
-      queryFn: () => loadLayer(l.project, l.product, l.mode ?? "auto", !!l.calibrated, l.vel),
+      queryKey: ["layer", l.key, l.mode ?? "auto", layerReq(l), !!l.showUnconfirmed],
+      queryFn: () => loadLayer(l.project, l.product, l.mode ?? "auto", !!l.calibrated, l.vel, !!l.showUnconfirmed),
       staleTime: Infinity,
       gcTime: 10 * 60_000,
     })),
@@ -575,8 +575,8 @@ export function Explorer({ ws }: { ws: Workspace | undefined }) {
     queries: layers.map((l) => {
       const size = hexFor(l);
       return {
-        queryKey: ["hex", l.key, size, lv(l), l.cohMin ?? 0],
-        queryFn: () => api.layerHex(l.project, l.product, size!, lv(l), l.cohMin ?? 0),
+        queryKey: ["hex", l.key, size, lv(l), l.cohMin ?? 0, !!l.showUnconfirmed],
+        queryFn: () => api.layerHex(l.project, l.product, size!, lv(l), l.cohMin ?? 0, !!l.showUnconfirmed),
         placeholderData: (prev: Float32Array | undefined) => prev,   // the slider: keep the old hexagons until the new
         enabled: size != null,
         staleTime: Infinity,
@@ -1507,6 +1507,13 @@ export function Explorer({ ws }: { ws: Workspace | undefined }) {
                     </div>
                     {d && <VelocityKind meta={d.meta} value={l.vel ?? null} onChange={(v) => setVel(l.key, v)} />}
                     {d && <CoherenceSlider d={d} value={l.cohMin ?? 0} onChange={(c) => setCohMin(l.key, c)} />}
+                    {!!d?.meta.cross_track_flagged && (
+                      <label className="mt-1 flex items-center gap-2 pl-6 text-[11px] text-muted"
+                        title={t("Fast points of this track that no other track sees at the same place (cross-track check): hidden by default")}>
+                        <input type="checkbox" checked={!!l.showUnconfirmed} onChange={(e) => setShowUnconfirmed(l.key, e.target.checked)} className="accent-accent" />
+                        {t("Show {n} points not confirmed by another track", { n: d.meta.cross_track_flagged.toLocaleString() })}
+                      </label>
+                    )}
                     {d?.meta.calibration_available && (
                       <CalibrationToggle cal={d.meta.calibration_available} on={!!l.calibrated} onChange={(on) => setCalibrated(l.key, on)} />
                     )}

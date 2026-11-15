@@ -945,6 +945,7 @@ export interface LayerMeta {
   velocity_kind?: VelKind | null;                   // the kind shown (null: the product velocity)
   velocity_kinds?: VelKind[];                       // the kinds the product carries
   product_kind?: VelKind | null;                    // which kind the product velocity is (when known)
+  cross_track_flagged?: number | null;             // fast points no other track confirms (products.cross_track)
   legacy_dso?: boolean;                             // v-dso from an older run (APS also removed when it was)
   downslope_available?: boolean;                    // the product has the LOS vector: vel=slope can be asked
   downslope?: DownslopeInfo | null;                 // set on the vel=slope layer
@@ -1429,8 +1430,8 @@ export const api = {
     request<{ lines: LogLine[]; next: number }>(`${P(name)}/runs/${run}/log?after=${after}`),
   product: (name: string, pid: string) => request<ProductReport>(`${P(name)}/products/${pid}`),
   layer: (name: string, pid: string, cal: LayerView = false) => request<LayerMeta>(`${P(name)}/products/${pid}/layer${vq(cal)}`),
-  layerHex: async (name: string, pid: string, size: number, cal: LayerView = false, coh = 0) => {
-    const c = coh > 0 ? `&coh=${coh.toFixed(2)}` : "";
+  layerHex: async (name: string, pid: string, size: number, cal: LayerView = false, coh = 0, unconfirmed = false) => {
+    const c = (coh > 0 ? `&coh=${coh.toFixed(2)}` : "") + (unconfirmed ? "&unconfirmed=true" : "");
     const r = await fetch(`${P(name)}/products/${pid}/layer/hex.bin?size=${size}${vq(cal, "&")}${c}`);
     if (!r.ok) throw new Error(`hexagons: ${r.statusText}`);
     return new Float32Array(await r.arrayBuffer()); // (dlon, dlat, median mm/yr, count) per hexagon
@@ -1441,8 +1442,10 @@ export const api = {
     return new Float32Array(await r.arrayBuffer());
   },
   // temporal coherence per point, in the order of points.bin (the coherence slider)
-  layerCoherence: async (name: string, pid: string, cal: LayerView = false) => {
-    const r = await fetch(`${P(name)}/products/${pid}/layer/coherence.bin${vq(cal)}`);
+  // the fast points no other track confirms come with a hidden coherence unless `unconfirmed`
+  layerCoherence: async (name: string, pid: string, cal: LayerView = false, unconfirmed = false) => {
+    const u = unconfirmed ? `${vq(cal) ? "&" : "?"}unconfirmed=true` : "";
+    const r = await fetch(`${P(name)}/products/${pid}/layer/coherence.bin${vq(cal)}${u}`);
     if (!r.ok) throw new Error(`coherence: ${r.statusText}`);
     return new Float32Array(await r.arrayBuffer());
   },
