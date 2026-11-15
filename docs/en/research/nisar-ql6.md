@@ -341,3 +341,24 @@ Changed to an empirical threshold: the departure the other track reaches at only
 - **Steps:** I1 analysis script on the five tracks (decisions, then arcnet with the selected screens, deramp none);
   I2 kept if the velocity plane is no larger than the smaller of "all" / "none" + 10 mm/yr per 10 km on every track
   and HCMC asc/desc agree better; then `[stack] ionosphere_select = "gradient"` (NISAR preset). **Gate after I1.**
+
+### N5 I1 result (2026-11-15): the gradient rule fails
+
+`ql6_nisar/analyses/nisar/n5_iono_select.py`. Velocity plane |g| (mm/yr per 10 km, arcnet, deramp none) with all
+GUNW screens / none / the pairs the rule kept:
+
+| Track | all | none | selected (pairs kept) |
+|---|---|---|---|
+| QL6 desc 76 | **49** | 217 | 136 (5/8) |
+| QL6 asc 54 | **10** | 73 | 22 (6/9) |
+| QL6 asc 155 | 66 | **34** | 55 (2/7) |
+| HCMC desc 47 | **35** | 98 | 124 (7/9) |
+| HCMC asc 155 | 69 | **45** | 48 (1/5) |
+
+- **Rule not met** (selected ≤ min + 10 on every track: only HCMC asc 155). The wrapped interferograms' own planes are
+  5–150 rad across the window, 3–100× the screens (≤ 8 rad): something else dominates them (likely the orbits of the
+  provisional GSLC, which ramp auto removes date by date), so the test reduces to a sign comparison.
+- **What the table shows instead:** the screens help desc 76, asc 54 (a dawn pass as well) and desc 47, and hurt
+  **track 155 on both of its frames** (QL6 frame 12, HCMC frame 7): the problem looks specific to the GUNW screens of
+  track 155, not to the dawn passes. **Review gate:** a per-track switch (`ionosphere` off for asc 155), or keep all
+  and remove the plane (`deramp = "plane"`, as HCMC now).

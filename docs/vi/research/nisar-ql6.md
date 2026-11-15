@@ -333,3 +333,24 @@ kia chỉ đạt được ở 5 % vị trí ngẫu nhiên của chính nó (QL6:
 - **Các bước:** I1 script phân tích trên năm track (quyết định, rồi arcnet với các màn được chọn, deramp none); I2 giữ
   nếu mặt phẳng vận tốc không lớn hơn giá trị nhỏ hơn của "tất cả" / "không" + 10 mm/năm trên 10 km ở mọi track và asc/desc
   HCM khớp hơn; rồi `[stack] ionosphere_select = "gradient"` (preset NISAR). **Điểm dừng sau I1.**
+
+### Kết quả N5 I1 (2026-11-15): quy tắc độ dốc không đạt
+
+`ql6_nisar/analyses/nisar/n5_iono_select.py`. Độ lớn mặt phẳng vận tốc |g| (mm/năm trên 10 km, arcnet, deramp none) với
+mọi màn GUNW / không màn nào / các cặp quy tắc giữ lại:
+
+| Track | tất cả | không | chọn lọc (số cặp giữ) |
+|---|---|---|---|
+| QL6 desc 76 | **49** | 217 | 136 (5/8) |
+| QL6 asc 54 | **10** | 73 | 22 (6/9) |
+| QL6 asc 155 | 66 | **34** | 55 (2/7) |
+| HCM desc 47 | **35** | 98 | 124 (7/9) |
+| HCM asc 155 | 69 | **45** | 48 (1/5) |
+
+- **Không đạt quy tắc** (chọn lọc ≤ giá trị nhỏ nhất + 10 ở mọi track: chỉ HCM asc 155 đạt). Mặt phẳng của chính các giao
+  thoa đã cuộn là 5–150 rad trên cửa sổ, gấp 3–100 lần màn (≤ 8 rad): một thành phần khác chi phối (nhiều khả năng là quỹ
+  đạo của GSLC bản tạm, mà ramp auto loại theo từng ngày), nên phép thử chỉ còn là so dấu.
+- **Điều bảng cho thấy:** màn giúp desc 76, asc 54 (cũng là lượt rạng sáng) và desc 47, và làm hại **track 155 ở cả hai
+  frame** (QL6 frame 12, HCM frame 7): vấn đề có vẻ nằm riêng ở màn GUNW của track 155, không phải ở lượt rạng sáng.
+  **Điểm dừng để duyệt:** công tắc theo từng track (tắt `ionosphere` cho asc 155), hoặc giữ tất cả và loại mặt phẳng
+  (`deramp = "plane"`, như HCM hiện nay).
