@@ -131,3 +131,50 @@ the frame"). The project now has `ds_coherence_min = 0.7` for all tracks; desc 7
   which no split-spectrum removes; HCMC desc 47 keeps a −30..−50 mm east-edge band that asc 155 does not see).
   NISAR desc ≈ S1 asc geometry and NISAR asc ≈ S1 desc (NISAR looks left). Until a year of data: read local
   differences (site vs 100–500 m ring, 1.5–5.5 mm per date on QL6) and steps, not rates.
+
+## N3 plan: arc network solution (owner, 2026-11-15)
+
+Instead of unwrapping every date over space (StaMPS-like engine), solve on the edges of a point network
+(Kampes / SARPROZ style): short arcs cancel the atmosphere and ionosphere left over, and a date is never unwrapped
+over kilometres.
+
+1. **A1 prototype, HCMC desc 47** (the sign is known, plain-PS and PL runs exist; analysis script in the project):
+   - points: PS with amplitude dispersion ≤ 0.4 on `slc`, DS with linked coherence ≥ 0.7 on `slc_linked`, thinned
+     to the best point per 20 m cell;
+   - network: Delaunay triangulation, edges ≤ 150 m;
+   - edge estimate: periodogram over (Δv, Δh) of the wrapped arc phase, γ of the edge; threshold set from the
+     noise γ of random phases with the same dates and grid (false alarms ≤ 1 %);
+   - integration: weighted sparse least squares of Δv and Δh from the reference area (SARPROZ point, r 300 m),
+     edges with residuals > 3σ removed and the solve repeated, points outside the reference's connected part dropped;
+   - series: the unwrapped arcs (model + wrapped residual) integrated per date in the same way.
+2. **A2 compare** with the engine runs v1 (PL) and v2 (no PL): share of |v| > 100 mm/yr, velocity NMAD over 300 m
+   cells, sign test of N2b, residual closure of the triangles. Fixed before the run: the network solution is better
+   if it lowers both the share of |v| > 100 and the NMAD, and passes the sign test. **Review gate.**
+3. **A3** if better: QL6 asc 54 / desc 76, then a `ps` engine option.
+
+### A1–A2 result, HCMC Binh Chanh (2026-11-15)
+
+Script `hcmbinhchanh_nisar/analyses/n3_network.py`, comparison `n3_compare.py`. Ranking the points by amplitude
+dispersion first left only 7.9 k of 421 k points connected (with 10 dates, DA ≤ 0.4 passes 1.8 M pixels whose phase
+is noise); linked DS first: 289 k (desc 47) and 331 k (asc 155) connected, no triangle with a closure above π
+(515 k / 603 k triangles). Noise γ of the periodogram (99 %): 0.79 with 10 dates, 0.90 with 7.
+
+The same robust plane removed from every field (the engine's `scla_deramp` had removed one on asc 155 v2):
+
+| Track | solution | points | \|v\| > 100 | NMAD | NMAD of 300 m cells | spread inside 300 m cells |
+|---|---|---|---|---|---|---|
+| desc 47 | **network** | 289 k | **1.2 %** | **23.2** | **16.4** | **15.3** |
+| desc 47 | engine, PL (v1) | 1.22 M | 4.3 % | 25.2 | 19.3 | 16.8 |
+| desc 47 | engine, no PL (v2) | 645 k | 8.6 % | 40.1 | 26.0 | 32.6 |
+| asc 155 | **network** | 331 k | **1.4 %** | **16.6** | **9.1** | **13.0** |
+| asc 155 | engine, PL (v2) | 1.74 M | 3.5 % | 19.9 | 11.1 | 16.6 |
+| asc 155 | engine, no PL (v3) | 1.11 M | 3.6 % | 31.2 | 11.4 | 29.3 |
+
+- The network solution meets the rule on both tracks; it removes the dark-red road / paddy streaks of the south
+  (unwrapping errors of the engine) but keeps the east-edge band of desc 47 (long-wave atmosphere comes back in the
+  integration: arcs remove cycle errors, not the troposphere).
+- Sign test on the network solutions: of 160 lowest cells, 41 % negative on both tracks, 0 % positive on both.
+- Plain PS (no PL) is the worst on both tracks: with 7–10 dates DA does not select stable phases.
+- Caveats: one point per 20 m cell (fewer points); 31 % (desc) / 22 % (asc) of the points not connected to the
+  reference; the edge residual σ (0.2–0.3 mm/yr) is optimistic, DS of one PL window share their phase.
+- **Review gate before A3.**

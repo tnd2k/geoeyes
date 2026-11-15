@@ -107,3 +107,71 @@ asc 54 có độ kết hợp sau phase linking cao nhất (439 n ứng viên DS 
 unwrap ở bốn bước. v2 còn một khối ở mép tây lệch một chu kỳ ở bước đầu (2026-06-17 → 06-29), làm lệch cả chuỗi của
 khối đó (≈ +200 mm/năm), và xu hướng ramp bị giữ ("plane depends on the frame"). Project giờ đặt
 `ds_coherence_min = 0.7` cho mọi track; desc 76 và asc 155 đã chạy ở 0,5.
+
+## N2b: vận tốc hàng trăm mm/năm (chủ dự án, 2026-11-15)
+
+- **Không phải lỗi chu kỳ ở từng điểm:** chỉ 11–42 % số điểm có |v| > 100 mm/năm có bước nhảy nguyên chu kỳ so với
+  vùng 100 m quanh nó; cả vùng rộng đều nhanh (asc 54: 34 % số điểm).
+- **Nguyên nhân: split-spectrum trên cửa sổ AOI**, so từng cặp với màn GUNW: asc 54 2026-07-23/08-16 1,80 rad so với
+  0,15 (r 0,13), 08-16/08-28 0,93 so với 0,11; desc 76 2026-06-19/07-01 r −0,93. Tốt trên các cặp chiều tối có tầng
+  điện ly mạnh (r 0,93–1,00), là nhiễu trên các cặp rạng sáng yếu. Kiểm tra một cặp ở N1b (r 1,00) đã chọn đúng cặp tốt
+  nhất.
+- **Sửa:** `[stack] ionosphere = "gunw"` (nay là preset): `ionospherePhaseScreen` của GUNW cho các cặp liên tiếp, cộng
+  dồn thành chuỗi (đi qua cả các ngày stack đã bỏ). Ngày chưa có chuỗi về ngày tham chiếu (ảnh mới nhất, NISAR chưa
+  ghép cặp) bị bỏ cho đến khi NISAR xử lý cặp đó: để nguyên không hiệu chỉnh gây ramp 40–60 mm (HCM desc 47), ước lượng
+  dải chính / dải phụ thay thế làm NMAD vận tốc tăng từ 20,9 lên 37,6 mm/năm (QL6 desc 76).
+- **Dấu pha đã xác nhận ở HCM Bình Chánh:** trong 185–188 ô thuộc 5 % thấp nhất của mỗi track, 67–71 % âm trên cả hai
+  track và 0 % dương trên cả hai (lún là thẳng đứng, hai track thấy cùng dấu); nam Bình Chánh so với vùng tham chiếu:
+  khoảng −5 đến −7 mm thẳng đứng trong 4 tháng (≈ −15 đến −20 mm/năm, SARPROZ −15 đến −25).
+- **4 tháng cho được gì:** cùng kỳ, vận tốc S1 cũng tản ±16–17 mm/năm (NMAD; 0,7 trên 2023–2026). NISAR tản 21–43 mm/năm
+  tuỳ ngày đầu và cuối của chuỗi: vận tốc tuyến tính 4 tháng bị khí quyển của ngày đầu và ngày cuối quyết định (desc 47 /
+  desc 76 bay lúc ~18h40 giữa mùa mưa: trễ đối lưu, không split-spectrum nào loại được; HCM desc 47 còn một dải
+  −30..−50 mm ở mép đông mà asc 155 không thấy). NISAR desc ≈ hình học S1 asc và NISAR asc ≈ S1 desc (NISAR nhìn trái).
+  Cho đến khi đủ một năm: đọc hiệu số cục bộ (vị trí − vành 100–500 m, 1,5–5,5 mm mỗi ngày ở QL6) và các bước nhảy,
+  không đọc vận tốc.
+
+## Kế hoạch N3: giải theo mạng cạnh (chủ dự án, 2026-11-15)
+
+Thay vì unwrap từng ngày theo không gian (engine kiểu StaMPS), giải trên các cạnh của một mạng điểm (kiểu Kampes /
+SARPROZ): cạnh ngắn triệt tiêu phần khí quyển và tầng điện ly còn lại, và không ngày nào phải unwrap qua hàng km.
+
+1. **A1 thử trên HCM desc 47** (đã biết dấu, đã có bản PS thuần và bản PL; script phân tích trong project):
+   - điểm: PS có độ tản biên độ ≤ 0,4 trên `slc`, DS có độ kết hợp sau linking ≥ 0,7 trên `slc_linked`, giữ điểm tốt
+     nhất trong mỗi ô 20 m;
+   - mạng: tam giác Delaunay, cạnh ≤ 150 m;
+   - ước lượng cạnh: periodogram trên (Δv, Δh) của pha cạnh đã cuộn, γ của cạnh; ngưỡng đặt từ γ nhiễu của pha ngẫu nhiên
+     với cùng ngày và lưới (báo động giả ≤ 1 %);
+   - tích phân: bình phương tối thiểu thưa có trọng số cho Δv và Δh từ vùng tham chiếu (điểm SARPROZ, r 300 m), bỏ các
+     cạnh có phần dư > 3σ rồi giải lại, bỏ các điểm ngoài phần liên thông với tham chiếu;
+   - chuỗi thời gian: các cạnh đã unwrap (mô hình + phần dư cuộn) tích phân theo từng ngày theo cùng cách.
+2. **A2 so sánh** với các lần chạy engine v1 (PL) và v2 (không PL): tỷ lệ |v| > 100 mm/năm, NMAD vận tốc trên ô 300 m,
+   kiểm tra dấu của N2b, phần dư khép kín tam giác. Cố định trước khi chạy: mạng cạnh tốt hơn nếu giảm cả tỷ lệ
+   |v| > 100 lẫn NMAD và qua được kiểm tra dấu. **Điểm dừng để duyệt.**
+3. **A3** nếu tốt hơn: QL6 asc 54 / desc 76, rồi thành một tuỳ chọn của engine `ps`.
+
+### Kết quả A1–A2, HCM Bình Chánh (2026-11-15)
+
+Script `hcmbinhchanh_nisar/analyses/n3_network.py`, so sánh `n3_compare.py`. Xếp điểm theo độ tản biên độ trước thì
+chỉ 7,9 n trên 421 n điểm nối được (với 10 ngày, DA ≤ 0,4 cho qua 1,8 tr pixel mà pha là nhiễu); ưu tiên DS sau
+linking: 289 n (desc 47) và 331 n (asc 155) điểm nối được, không tam giác nào khép kín lệch quá π (515 n / 603 n tam
+giác). γ nhiễu của periodogram (99 %): 0,79 với 10 ngày, 0,90 với 7 ngày.
+
+Trừ cùng một mặt phẳng (robust) cho mọi bản (engine đã trừ một mặt phẳng ở asc 155 v2 qua `scla_deramp`):
+
+| Track | cách giải | điểm | \|v\| > 100 | NMAD | NMAD ô 300 m | độ tản trong ô 300 m |
+|---|---|---|---|---|---|---|
+| desc 47 | **mạng cạnh** | 289 n | **1,2 %** | **23,2** | **16,4** | **15,3** |
+| desc 47 | engine, có PL (v1) | 1,22 tr | 4,3 % | 25,2 | 19,3 | 16,8 |
+| desc 47 | engine, không PL (v2) | 645 n | 8,6 % | 40,1 | 26,0 | 32,6 |
+| asc 155 | **mạng cạnh** | 331 n | **1,4 %** | **16,6** | **9,1** | **13,0** |
+| asc 155 | engine, có PL (v2) | 1,74 tr | 3,5 % | 19,9 | 11,1 | 16,6 |
+| asc 155 | engine, không PL (v3) | 1,11 tr | 3,6 % | 31,2 | 11,4 | 29,3 |
+
+- Mạng cạnh đạt quy tắc trên cả hai track; nó loại các vệt đỏ đậm dọc đường / ruộng ở phía nam (lỗi unwrap của engine)
+  nhưng vẫn giữ dải mép đông của desc 47 (khí quyển bước sóng dài quay lại khi tích phân: cạnh loại lỗi chu kỳ, không
+  loại tầng đối lưu).
+- Kiểm tra dấu trên mạng cạnh: trong 160 ô thấp nhất, 41 % âm trên cả hai track, 0 % dương trên cả hai.
+- PS thuần (không PL) kém nhất trên cả hai track: với 7–10 ngày, DA không chọn được pha ổn định.
+- Lưu ý: một điểm mỗi ô 20 m (ít điểm hơn); 31 % (desc) / 22 % (asc) số điểm không nối được về tham chiếu; σ phần dư
+  cạnh (0,2–0,3 mm/năm) là quá lạc quan, các DS cùng một cửa sổ PL dùng chung pha.
+- **Điểm dừng để duyệt trước A3.**
