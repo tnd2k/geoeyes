@@ -21,7 +21,7 @@ from geoeyes.processing.arcnet import solve
 
 log = logging.getLogger(__name__)
 
-ENGINE = "geoeyes-arcnet/0.2"                  # 0.2: outlier floor from the dates, cut-guard
+ENGINE = "geoeyes-arcnet/0.3"                  # 0.2: outlier floor, cut-guard; 0.3: cycle correction, series γ
 DAYS_PER_YEAR = 365.25
 ROWS = 256                                    # rows of the stack read at a time
 
@@ -173,8 +173,9 @@ def run(store, out_dir: str | Path, arc, *, da_max: float, ds_min: float | None,
     if ref.size and not integ.ref.size:
         say(f"arcnet: the reference area {reference} is not on the main part of the network (cut off by a gap): "
             "the mean of the network is the reference")
-    phi = integ.solve(u_k[keep].astype(np.float64))                         # (n, nd) rad
+    phi, fixed = solve.integrate_dates(integ, u_k[keep])                    # (n, nd) rad
     phi -= phi[:, :1]
+    say(f"arcnet: arc-date values moved by whole cycles per round: {fixed}")
     n_tri, clo = solve.closure_share(tri, edges, np.isin(np.arange(len(edges)), np.flatnonzero(good)), unw)
     say(f"arcnet: {int(on.sum())} of {n} points connected; closure > π on {clo:.2%} of {n_tri} triangles x dates")
     disp = (phi[on] * wl / (4 * np.pi) * 1000.0)                           # mm, + toward the satellite
@@ -195,12 +196,23 @@ def run(store, out_dir: str | Path, arc, *, da_max: float, ds_min: float | None,
     tc = t - t.mean()
     vel = disp @ tc / (tc @ tc)
     res = disp - disp.mean(1, keepdims=True) - np.outer(vel, tc)
+    # temporal coherence of each series against its line: a point whose phase noise reaches ±π on a date wraps to
+    # the other side on all its arcs alike (the triangles still close), a one-date step of ~0.9 cycle that a short
+    # series turns into hundreds of mm/yr (QL6 NISAR: 0.5 % of the points, forest DS); points below the γ that
+    # random phases reach on these dates are left out
+    gpt = np.abs(np.exp(1j * res * 4 * np.pi / (wl * 1000.0)).mean(1))
+    g_pt_min = g_min if arc.min_point_coherence == "auto" else float(arc.min_point_coherence)
+    good_pt = gpt >= g_pt_min
+    say(f"arcnet: series coherence >= {g_pt_min:.2f}: {int(good_pt.sum())} of {good_pt.size} points kept")
+    if not good_pt.all():
+        on_idx = np.flatnonzero(on)
+        on = np.zeros_like(on)
+        on[on_idx[good_pt]] = True
+        disp, res, vel, gpt = disp[good_pt], res[good_pt], vel[good_pt], gpt[good_pt]
     rmse = np.sqrt((res ** 2).sum(1) / max(nd - 2, 1))
     vstd = rmse / math.sqrt(tc @ tc)
     ek = e_k[keep]
     deg = np.bincount(ek.ravel(), minlength=n).astype(float)
-    gsum = np.bincount(ek.ravel(), weights=np.repeat(g_k[keep], 2), minlength=n)
-    tcoh = np.where(deg > 0, gsum / np.maximum(deg, 1), np.nan)[on]
     dem_err = integ.solve(dh_k[keep]) if dh_max else np.full(n, np.nan)
     px = flat[on]
     line, sample = np.divmod(px, W)
@@ -217,7 +229,7 @@ def run(store, out_dir: str | Path, arc, *, da_max: float, ds_min: float | None,
         "height_m": hgt[sel], "dem_err_m": dem_err[on][sel].astype(np.float32),
         "type": np.where(is_ds[on][sel], "DS", "PS"), "vel_los_mm_yr": v.astype(np.float32),
         "vel_linear_mm_yr": v.astype(np.float32), "vel_std_mm_yr": vstd[sel].astype(np.float32),
-        "temporal_coherence": tcoh[sel].astype(np.float32), "amp_dispersion": np.full(len(sel), np.nan, np.float32),
+        "temporal_coherence": gpt[sel].astype(np.float32), "amp_dispersion": np.full(len(sel), np.nan, np.float32),
         "fit_rmse_mm": rmse[sel].astype(np.float32), "incidence_deg": inc[sel].astype(np.float32),
         "n_edges": deg[on][sel].astype(np.int16)},
         geometry=gpd.points_from_xy(plon[sel], plat[sel]), crs="EPSG:4326")
@@ -226,7 +238,7 @@ def run(store, out_dir: str | Path, arc, *, da_max: float, ds_min: float | None,
                                                                             "satellite"})
     write_timeseries(out / "timeseries.parquet", uid[sel], np.array(dates, "datetime64[D]"), disp[sel])
     netinfo = {"edges": int(len(edges)), "edges_kept_gamma": int(good.sum()), "bridges": n_bridges,
-               "edges_used": int(keep.sum()), "noise_gamma": g_min, "false_alarm": arc.false_alarm,
+               "edges_used": int(keep.sum()), "cycles_fixed_per_round": fixed, "noise_gamma": g_min, "false_alarm": arc.false_alarm,
                "rounds": rounds, "triangles_closed": n_tri, "closure_share_above_pi": clo,
                "height_term_m": float(dh_max or 0.0), "ramp": ramp_info}
     atomic_write_json(out / "network.json", netinfo)

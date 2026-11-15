@@ -285,6 +285,10 @@ class ArcnetSection(_Section):
     dh_step_m: float = Field(2.0, gt=0)
     false_alarm: float = Field(0.01, gt=0, lt=0.5)     # share of random arcs above the γ threshold
     outlier_sigma: float = Field(3.0, gt=0)            # edges with larger residuals dropped, solve repeated
+    # temporal coherence of a point's series against its line; "auto": the γ random phases reach on these dates
+    # (the edge threshold). Below it the phase noise of some date reached ±π and wrapped: a one-date step of ~0.9
+    # cycle (hundreds of mm/yr over a short series). A real one-date event (a slide) is left out as well
+    min_point_coherence: float | Literal["auto"] = "auto"
     # lon, lat of a stable area (radius ref_radius_m); None: [ps] ref_centre_lonlat / ref_radius when set, else
     # the mean of the network
     reference: tuple[float, float] | None = None

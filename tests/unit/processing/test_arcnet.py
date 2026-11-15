@@ -126,3 +126,20 @@ def test_nisar_preset_selects_arcnet_and_takes_the_ps_reference():
     off = load_dict({"project": {"name": "t", "method": "psds"}, "arcnet": {"enabled": False},
                      "tracks": [{"sensor": "nisar", "direction": "descending", "relative_orbit": 47}]})
     assert engine_of(off) == "ps"
+
+
+def test_integer_cycle_correction_moves_only_the_wrong_arc_date():
+    from geoeyes.processing.arcnet.solve import Integrator, delaunay_edges, integrate_dates
+    rng = np.random.default_rng(3)
+    x, y = rng.uniform(0, 1000, 300), rng.uniform(0, 1000, 300)
+    e, _ = delaunay_edges(x, y, 250.0)
+    phi = np.cumsum(rng.normal(0, 0.3, (300, 8)), 1)                       # true point phases (rad)
+    phi -= phi[:, :1]
+    u = phi[e[:, 1]] - phi[e[:, 0]]
+    u += 2 * np.pi * rng.integers(-1, 2, (len(e), 1))                       # constant per arc: harmless
+    u[5, 4] += 2 * np.pi                                                    # one arc wrapped wrongly on date 4
+    it = Integrator(300, e, np.full(len(e), 0.9), np.zeros(0, int), np.ones(300, bool))
+    est, fixed = integrate_dates(it, u)
+    assert fixed[0] == 1 and fixed[-1] == 0
+    est -= est[:, :1]
+    assert np.abs((est - est.mean(0)) - (phi - phi.mean(0))).max() < 1e-4

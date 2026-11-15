@@ -190,6 +190,32 @@ def integrate(n: int, edges: np.ndarray, dv: np.ndarray, gamma: np.ndarray, ref:
     return it, keep, log
 
 
+def integrate_dates(integ: Integrator, unw: np.ndarray, rounds: int = 6) -> tuple[np.ndarray, list[int]]:
+    """Point phases (n, nd) from the unwrapped arcs (m, nd) of the kept edges, with integer-cycle correction:
+    after each solve, an arc that disagrees with the solution by more than π on a date was wrapped to the wrong cycle
+    there (its residual to the edge's linear model passed ±π: noisy DS in forest, wet canopy) and is moved by the
+    nearest whole number of cycles, then the dates are solved again. Without it, least squares spread the 2π of a
+    few arcs over weakly tied points: one-date steps of 0.8-0.9 cycle (93-112 mm at L band), which a 4-month series
+    turns into ±300-900 mm/yr (QL6 NISAR, forest DS). Returns the phases and the arcs corrected per round."""
+    # the change of every arc since the first date: the arcs carry the constant phase of their two scatterers, and a
+    # triangle of constants may close on 2π at every date (harmless once the series start at 0, but a residual of
+    # ±2π/3 that the cycle test would "fix" differently on each date)
+    u = np.asarray(unw, np.float64) - np.asarray(unw, np.float64)[:, :1]
+    fixed = []
+    phi = integ.solve(u)
+    for _ in range(rounds):
+        r = u - integ.A @ phi
+        k = np.round(r / (2 * np.pi))
+        k[np.abs(r) <= np.pi] = 0
+        nk = int(np.count_nonzero(k))
+        fixed.append(nk)
+        if not nk:
+            break
+        u -= 2 * np.pi * k
+        phi = integ.solve(u)
+    return phi, fixed
+
+
 def main_part(n: int, edges: np.ndarray, ref: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The points of the main part of the network and the reference points on it: the largest part holding a
     reference point, unless it is less than half the largest part (the reference cut off by gaps or by removed
