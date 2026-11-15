@@ -290,3 +290,17 @@ kia chỉ đạt được ở 5 % vị trí ngẫu nhiên của chính nó (QL6:
 - HCM: ít điểm nhanh, phần lớn được xác nhận (desc 47) hoặc nằm ngoài track kia (asc 155, 6 ngày).
 - Product QL6 và HCM đã có cột này (chưa ẩn gì: chưa làm C2). **Điểm dừng để duyệt:** chấp nhận C1 như hiện tại, hoặc
   cho phép xác nhận theo hình học với các track cùng chiều bay (tỷ lệ vận tốc), điều mà kế hoạch đã để ngoài.
+
+### N4 C1b, C2, C3 (2026-11-15, chủ dự án: cả hai hướng)
+
+- **C1b, xác nhận theo hình học:** các track có hướng nhìn trung bình lệch nhau ≤ 20° (QL6 asc 54 / asc 155) chỉ xác
+  nhận khi cùng dấu và đạt ít nhất một nửa độ lệch; các cặp khác vẫn chấp nhận mọi dấu. Tỷ lệ điểm nhanh bị đánh dấu: QL6
+  desc 76 68 % (hai track kia đều là asc: không đổi), asc 54 79 %, asc 155 78 %; gộp cả ba 77 % (quy tắc ≥ 70 %: đạt khi
+  gộp, chưa đạt riêng desc 76); tỷ lệ trên mọi điểm 0,72–1,28 % (< 2 %). HCM không đổi (0 % / 14 % của 8 / 42 điểm nhanh;
+  0,01 / 0,08 % trên mọi điểm).
+- **C2, bản đồ:** cache của layer mang cờ này (cache v10); `coherence.bin` và lớp lục giác bỏ các điểm bị đánh dấu trừ
+  khi `unconfirmed=true`; bảng layer có ô "Hiện N điểm không được track khác xác nhận" (mặc định tắt). Cờ được tính lại ở
+  cuối mỗi lần chạy có ≥ 2 track (`geoeyes run`). Vector tile (product trên 2,5 tr điểm) chưa được lọc.
+- **C3:** các vị trí khảo sát QL6 (7): mỗi track có một hai điểm lẻ bị đánh dấu trong 100 m quanh một vị trí, mỗi track
+  một vị trí khác nhau (125+940: −146 / −112 mm/năm ở desc 76; 124+300: −81 ở asc 54; 129+500: −154 ở asc 155), trong khi
+  trung vị của các vị trí là +18..+26 mm/năm: không chuyển động nào của vị trí bị che. **Điểm dừng để duyệt.**

@@ -33,6 +33,11 @@ class CrossTrackParams:
     false_confirm: float = 0.05      # confirmation: departure the other track reaches at only 5 % of random places
     dv_confirm: float = 30.0         # ... and ≥ this (mm/yr)
     min_points: int = 3              # other-track points needed at the place
+    # tracks whose lines of sight are within this angle see a motion alike: their confirmation must have the same
+    # sign and at least ``same_los_ratio`` of the departure (QL6 asc 54 / asc 155: the geometry-free rule accepted
+    # departures of 0.2-0.3 of the point's, with the same sign on only 62-68 %)
+    same_los_deg: float = 20.0
+    same_los_ratio: float = 0.5
 
 
 def _xy(lon, lat, lat0):
@@ -73,7 +78,8 @@ def confirm_threshold(name: str, prepared, p: CrossTrackParams, n: int = 4000, s
 
 
 def flag(fields: dict[str, dict], p: CrossTrackParams = CrossTrackParams()) -> dict[str, dict]:
-    """``fields``: track → {"lon", "lat", "v", "v_std"} arrays. Returns track → {"flag": (n,) float, "summary"}."""
+    """``fields``: track → {"lon", "lat", "v", "v_std", optional "los" (3,) mean east / north / up unit vector}
+    arrays. Returns track → {"flag": (n,) float, "summary"}."""
     from scipy.spatial import cKDTree
     lat0 = float(np.mean([np.nanmean(f["lat"]) for f in fields.values()]))
     prep = {}
@@ -96,14 +102,23 @@ def flag(fields: dict[str, dict], p: CrossTrackParams = CrossTrackParams()) -> d
             if other == tr or not ci.size:
                 continue
             thr = thrs[other] = confirm_threshold(other, prep[other], p)
+            alike = False
+            la, lb = fields[tr].get("los"), fields[other].get("los")
+            if la is not None and lb is not None:
+                cosang = float(np.clip(np.dot(la, lb) / (np.linalg.norm(la) * np.linalg.norm(lb)), -1, 1))
+                alike = math.degrees(math.acos(cosang)) <= p.same_los_deg
             bmed, _, _ = _background(to, xo, vo, xy[ci], p.neighbourhood_m)
             near = to.query_ball_point(xy[ci], p.radius_m)
             for k, idx in enumerate(near):
                 if len(idx) < p.min_points or not np.isfinite(bmed[k]):
                     continue
                 covered[k] = True
-                if abs(np.median(vo[idx]) - bmed[k]) >= thr:
-                    confirmed[k] = True
+                d_o = np.median(vo[idx]) - bmed[k]
+                if abs(d_o) < thr:
+                    continue
+                if alike and (np.sign(d_o) != np.sign(dev[ci[k]]) or abs(d_o) < p.same_los_ratio * abs(dev[ci[k]])):
+                    continue
+                confirmed[k] = True
         res[ci] = np.where(confirmed, 0.0, np.where(covered, 1.0, np.nan))
         fast = np.abs(dev) >= 200
         out[tr] = {"flag": res, "summary": {
@@ -142,6 +157,8 @@ def apply(products: dict[str, Path], p: CrossTrackParams = CrossTrackParams()) -
                       "v_std": g["vel_std_mm_yr"].to_numpy() if "vel_std_mm_yr" in g else None}
         if fields[tr]["v_std"] is None:
             fields[tr].pop("v_std")
+        if all(c in g for c in ("los_e", "los_n", "los_u")):
+            fields[tr]["los"] = np.array([np.nanmean(g[c].to_numpy()) for c in ("los_e", "los_n", "los_u")])
     res = flag(fields, p)
     for tr, d in products.items():
         path = d / "points.parquet"

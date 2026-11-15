@@ -281,6 +281,9 @@ export const EXPLORER: Record<string, string> = {
   "full range": "toàn dải",
   "Chosen colour range: values beyond it take the end colours.": "Dải màu tự chọn: các giá trị nằm ngoài dải mang màu ở hai đầu.",
   "Min coherence": "Coherence tối thiểu",
+  "Show {n} points not confirmed by another track": "Hiện {n} điểm không được track khác xác nhận",
+  "Fast points of this track that no other track sees at the same place (cross-track check): hidden by default":
+    "Điểm nhanh của track này mà không track nào khác thấy ở cùng chỗ (kiểm tra chéo track): mặc định ẩn",
   "Points with a temporal coherence below this are hidden (0: all points)":
     "Ẩn các điểm có temporal coherence thấp hơn ngưỡng này (0: hiện mọi điểm)",
   "{n} pts ({p} %)": "{n} điểm ({p} %)",

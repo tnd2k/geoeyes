@@ -296,3 +296,18 @@ Changed to an empirical threshold: the departure the other track reaches at only
 - Products of QL6 and HCMC carry the column (nothing hidden yet: C2 not done). **Review gate:** accept C1 as is,
   or make the confirmation geometry-aware for tracks of the same pass direction (rate ratio), which the plan had
   left out.
+
+### N4 C1b, C2, C3 (2026-11-15, owner: both directions)
+
+- **C1b, geometry-aware confirmation:** tracks whose mean lines of sight are within 20° (QL6 asc 54 / asc 155) confirm
+  only with the same sign and at least half the departure; other pairs keep any sign. Fast points flagged: QL6
+  desc 76 68 % (its other tracks are both ascending: unchanged), asc 54 79 %, asc 155 78 %; all three together 77 %
+  (rule: ≥ 70 %, met overall, not on desc 76 alone); share of all points 0.72–1.28 % (< 2 %). HCMC unchanged
+  (0 % / 14 % of 8 / 42 fast points; 0.01 / 0.08 % of all).
+- **C2, map:** the layer cache carries the flag (cache v10); `coherence.bin` and the hexagons leave the flagged points
+  out unless `unconfirmed=true`; the layer panel shows "Show N points not confirmed by another track" (off by
+  default). The flag is applied again at the end of every run with ≥ 2 tracks (`geoeyes run`). Vector tiles (products
+  above 2.5 M points) are not filtered.
+- **C3:** surveyed QL6 sites (7): one or two isolated flagged points within 100 m of one site per track, a different
+  site on each track (125+940: −146 / −112 mm/yr on desc 76; 124+300: −81 on asc 54; 129+500: −154 on asc 155),
+  while the site medians are +18..+26 mm/yr: no site motion is hidden. **Review gate.**

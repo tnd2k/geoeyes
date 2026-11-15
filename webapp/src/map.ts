@@ -193,7 +193,7 @@ export const DEFAULT_VEL: VelKind = "do";
 
 /** `vel`: a velocity kind, null for the product velocity, undefined for the default (v-do when the product carries
  * it, else the product velocity). */
-export async function loadLayer(project: string, product: string, mode: RenderMode = "auto", cal = false, vel?: VelKind | null): Promise<LayerData> {
+export async function loadLayer(project: string, product: string, mode: RenderMode = "auto", cal = false, vel?: VelKind | null, unconfirmed = false): Promise<LayerData> {
   let view = { cal, vel: vel === undefined ? DEFAULT_VEL : vel };
   let meta: LayerMeta;
   try {
@@ -217,7 +217,7 @@ export async function loadLayer(project: string, product: string, mode: RenderMo
   }
   const [buf, coh] = await Promise.all([
     api.layerPoints(project, product, view),
-    api.layerCoherence(project, product, view).catch(() => undefined),   // an older server: no slider
+    api.layerCoherence(project, product, view, unconfirmed).catch(() => undefined),   // an older server: no slider
   ]);
   return { kind: "points", meta, buf, colors: colorize(buf, 3, 2, meta.classes), coh };
 }

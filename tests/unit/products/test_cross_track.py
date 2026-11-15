@@ -57,3 +57,45 @@ def test_apply_writes_the_column_and_keeps_the_metadata(tmp_path):
     assert COLUMN in g and (g[COLUMN] == 1).sum() > 0
     assert b"geoeyes" in pq.read_schema(prods["track0"] / "points.parquet").metadata
     assert (prods["track0"] / "cross_track.json").exists()
+
+
+def test_same_line_of_sight_needs_the_same_sign_and_rate():
+    from geoeyes.products.cross_track import flag
+    rng = np.random.default_rng(4)
+    t1, _, a1 = _track(rng, n=30000, artefact=-250)
+    t2, _, a2 = _track(rng, n=30000, artefact=+150)          # opposite sign: no confirmation for an alike track
+    t1["los"], t2["los"] = np.array([0.62, 0.14, 0.77]), np.array([0.60, 0.13, 0.79])
+    assert np.mean(flag({"t1": t1, "t2": t2})["t1"]["flag"][a1] == 1) > 0.8
+    t2["los"] = np.array([-0.62, 0.14, 0.77])                # other pass: any sign confirms
+    # (the rim of a 40 m cluster has half of its 50 m neighbourhood outside it: the median there is diluted)
+    assert np.mean(flag({"t1": t1, "t2": t2})["t1"]["flag"][a1] == 0) > 0.5
+
+
+def test_map_layer_hides_unconfirmed_points_by_default(tmp_path):
+    import geopandas as gpd
+
+    from geoeyes.api import points
+    from geoeyes.io.points import write_points, write_timeseries
+    n = 400
+    rng = np.random.default_rng(5)
+    lon, lat = 105 + rng.uniform(0, 0.01, n), 20 + rng.uniform(0, 0.01, n)
+    flag = np.zeros(n, np.float32)
+    flag[:30] = 1
+    d = tmp_path / "prod"
+    d.mkdir()
+    uid = np.array([f"p{i}" for i in range(n)])
+    cols = {a: np.zeros(n, np.float32) for a in points.ATTRS}
+    cols["temporal_coherence"] = np.full(n, 0.9, np.float32)
+    g = gpd.GeoDataFrame({"point_uid": uid, "lon": lon, "lat": lat, "vel_los_mm_yr": rng.normal(0, 10, n),
+                          **cols, "extra_cross_track": flag},
+                         geometry=gpd.points_from_xy(lon, lat), crs="EPSG:4326")
+    write_points(d / "points.parquet", g)
+    dates = np.array(["2026-06-01", "2026-06-13", "2026-06-25"], "datetime64[D]")
+    write_timeseries(d / "timeseries.parquet", uid, dates, rng.normal(0, 1, (n, 3)))
+    layer = points.ensure(d, tmp_path / "cache")
+    assert points.meta(layer)["cross_track_flagged"] == 30
+    hid = np.frombuffer(points.coherence_bin(layer), np.float32)
+    shown = np.frombuffer(points.coherence_bin(layer, True), np.float32)
+    assert (hid[:30] == points.HIDDEN).all() and (hid[30:] > 0).all() and (shown > 0).all()
+    count = lambda b: np.frombuffer(b, np.float32).reshape(-1, 4)[:, 3].sum()   # noqa: E731
+    assert count(points.hexbins(layer, 125)) == n - 30 and count(points.hexbins(layer, 125, 0.0, True)) == n
