@@ -252,7 +252,8 @@ def search(bbox_lonlat, *, track: int | None = None, frame: int | None = None, d
     if end:
         kw["end"] = datetime.combine(end, datetime.max.time())
     best: dict[date, GslcRef] = {}
-    for r in asf.geo_search(**kw):
+    from geoeyes.sensors.nisar.remote import retry
+    for r in retry(asf.geo_search, **kw):
         p = r.properties
         if frame is not None and p.get("frameNumber") != frame:
             continue

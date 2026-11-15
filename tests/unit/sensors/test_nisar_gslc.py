@@ -170,6 +170,11 @@ def test_gunw_chain_through_a_left_out_date_and_a_break():
     assert np.allclose(out[d[3]], 2.0 + 3.0)                               # through the left-out d2
     assert out[d[4]] is None and out[d[5]] is None                         # beyond the break
     assert "chain broken" in info[f"{d[3]}/{d[4]}"]
+    # with a fallback for the missing pair the chain goes on
+    out2, info2 = chain(stack_dates, d[1], pairs, lambda g: val[g.granule],
+                        fallback=lambda a, b: np.full((2, 2), 10.0, np.float32))
+    assert np.allclose(out2[d[4]], 2.0 + 3.0 + 10.0) and np.allclose(out2[d[5]], 2.0 + 3.0 + 10.0 + 5.0)
+    assert "fallback" in info2[f"{d[3]}/{d[4]}"]
 
 
 def test_corrupt_date_found_by_the_pair_over_it():

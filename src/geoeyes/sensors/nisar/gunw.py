@@ -40,8 +40,9 @@ def search(bbox_lonlat, *, track: int, frame: int | None = None) -> list[GunwRef
     """GUNW granules of the track over the AOI (one per pair: the latest release)."""
     import asf_search as asf
     w, s, e, n = bbox_lonlat
-    res = asf.geo_search(dataset=asf.DATASET.NISAR, processingLevel=["GUNW"], relativeOrbit=int(track),
-                         intersectsWith=f"POLYGON(({w} {s},{e} {s},{e} {n},{w} {n},{w} {s}))", maxResults=1000)
+    from geoeyes.sensors.nisar.remote import retry
+    res = retry(asf.geo_search, dataset=asf.DATASET.NISAR, processingLevel=["GUNW"], relativeOrbit=int(track),
+                intersectsWith=f"POLYGON(({w} {s},{e} {s},{e} {n},{w} {n},{w} {s}))", maxResults=1000)
     best: dict[tuple[date, date], tuple[str, GunwRef]] = {}
     for r in res:
         p = r.properties
@@ -85,19 +86,27 @@ def iono_screen(g: GunwRef, xs: np.ndarray, ys: np.ndarray, cache: Path, pol: st
     return out
 
 
-def chain(dates: list[date], reference: date, pairs: list[GunwRef], screen) -> tuple[dict[date, np.ndarray], dict]:
+def chain(dates: list[date], reference: date, pairs: list[GunwRef], screen,
+          fallback=None) -> tuple[dict[date, np.ndarray], dict]:
     """The ionosphere of every stack date against the reference, summed along the consecutive GUNW pairs of the track
-    (they may pass through dates the stack left out). ``screen(g)`` reads one pair. Dates without a path of pairs to
-    the reference get None."""
+    (they may pass through dates the stack left out). ``screen(g)`` reads one pair. A missing pair between two
+    acquisitions is asked to ``fallback(d0, d1)`` (another estimate, or None); without one the chain breaks there and
+    the dates without a path of pairs to the reference get None."""
     nodes = sorted({d for g in pairs for d in (g.reference, g.secondary)} | set(dates))
     step = {(g.reference, g.secondary): g for g in pairs}
     cum: dict[date, np.ndarray | float] = {nodes[0]: 0.0}
     seg: dict[date, int] = {nodes[0]: 0}
     info: dict[str, str] = {}
     for prev, d in pairwise(nodes):                       # the acquisitions in time order
+        alt = None
+        if (prev, d) not in step and fallback is not None:
+            alt = fallback(prev, d)
         if (prev, d) in step:
             cum[d], seg[d] = cum[prev] + screen(step[(prev, d)]), seg[prev]
             info[f"{prev}/{d}"] = step[(prev, d)].granule
+        elif alt is not None:
+            cum[d], seg[d] = cum[prev] + alt, seg[prev]
+            info[f"{prev}/{d}"] = "no GUNW pair: fallback estimate"
         else:                                             # no pair: the chain breaks, a new segment starts
             cum[d], seg[d] = 0.0, seg[prev] + 1
             info[f"{prev}/{d}"] = "no GUNW pair: chain broken"
