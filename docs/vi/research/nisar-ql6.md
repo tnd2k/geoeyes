@@ -236,3 +236,34 @@ hướng phẳng như `[ps]`). So với bản thử:
 
 QL6 asc 155 / HCM asc 155 có ít ngày hơn trước: ảnh mới (03/11/2026) làm stack được dựng lại và các ngày chưa có chuỗi
 GUNW (22/10, 03/11) chờ NISAR ghép cặp.
+
+### Các cụm nhanh còn lại và kế hoạch N4: kiểm tra chéo track (chủ dự án, 2026-11-15)
+
+Sau arcnet 0.3, vẫn còn 0,006–0,25 % số điểm có |v − trung vị| ≥ 200 mm/năm. Chúng **không phải lỗi giải pha**:
+bước nhảy lớn nhất giữa hai ngày ~30 mm (λ/2 = 121 mm; > 80 mm ở 0–7 %), độ nhất quán chuỗi 0,83–0,97, vận tốc gấp
+5–7 lần σ riêng của điểm. Chúng là **các cụm 50–70 m**, đúng kích thước cửa sổ phase linking (11 × 7 px = 55 × 70 m),
+nằm giữa vùng lân cận (150 m) không nhanh. **Các track khác không thấy:** ở QL6, tại chỗ một track có cụm nhanh
+(|v − trung vị| ≥ 150), hai track kia chỉ thấy nhiễu thông thường (độ lệch trung vị 28–37 mm/năm), cùng dấu ở 41–63 %,
+gần như ngẫu nhiên, kể cả giữa asc 54 và asc 155 (hướng nhìn gần như nhau). Có thể là pha DS trôi (độ ẩm đất / thực vật
+mùa mưa, thiên lệch phase linking); chưa chứng minh.
+
+Bộ lọc trên một track không tách được: bộ lọc không gian của product (> 4 MAD lân cận) có ngưỡng 130–180 mm/năm ở QL6
+(nhiễu 4 tháng); đòi một điểm lân cận trong 45 m cùng lệch chỉ loại 10–20 % (cụm tự hỗ trợ nhau). Hạ ngưỡng thì cắt
+cả vùng trượt thật.
+
+**Kế hoạch N4** (dự án có ≥ 2 track phủ cùng vùng):
+
+1. **C1 đánh dấu:** sau khi có product của mọi track, với mỗi điểm có |v − trung vị cục bộ| ≥ max(100 mm/năm, 4σ của
+   chuỗi riêng), xét độ lệch của từng track khác trong bán kính 50 m so với nhiễu cục bộ của track đó. Gán
+   `extra_cross_track` = 0 (ít nhất một track khác xác nhận ở ≥ 3σ), 1 (không track nào xác nhận), NaN (không có track
+   khác ở đó). Không phụ thuộc hình học: chấp nhận mọi dấu (asc / desc thấy chuyển động đông–tây ngược dấu; một vụ trượt
+   có thể chiếu yếu lên một track, hiếm khi yếu trên tất cả).
+2. **C2 hiển thị:** bản đồ web mặc định ẩn các điểm `extra_cross_track = 1` (có nút bật lại); điểm vẫn nằm trong product
+   và file xuất.
+3. **C3 kiểm tra:** QL6 (3 track) và HCM (2 track): tỷ lệ bị đánh dấu, số điểm |v| ≥ 200 còn lại; các điểm trượt đã
+   khảo sát ở QL6 và vùng lún HCM không được bị đánh dấu.
+4. Cố định trước khi chạy: giữ C1 nếu nó đánh dấu ≥ 70 % số điểm |v − trung vị| ≥ 200 và < 2 % tổng số điểm.
+   **Điểm dừng để duyệt sau C3.**
+
+Rủi ro: chuyển động gần như vuông góc với hướng nhìn của mọi track khác sẽ bị đánh dấu nhầm; dự án một track thì không
+điểm nào bị đánh dấu. Chuỗi dài hơn (~1 năm) sẽ tự làm lộ các cụm trôi (không tuyến tính).

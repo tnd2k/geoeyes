@@ -240,3 +240,34 @@ trend allowed, as `[ps]`). On top of the prototype:
 
 Fewer dates than before on QL6 asc 155 / HCMC asc 155: new acquisitions (2026-11-03) rebuilt the stacks and the
 dates without a GUNW chain (2026-10-22, 11-03) wait for NISAR's pairs.
+
+### Remaining fast clusters and the N4 plan: cross-track check (owner, 2026-11-15)
+
+After arcnet 0.3, 0.006–0.25 % of the points still have |v − median| ≥ 200 mm/yr. They are **not unwrapping
+errors**: largest date-to-date step ~30 mm (λ/2 = 121 mm; > 80 mm on 0–7 %), series coherence 0.83–0.97, rate 5–7×
+the point's own σ. They are **clusters of 50–70 m**, the size of a phase-linking window (11 × 7 px = 55 × 70 m), in
+a neighbourhood (150 m) that is not fast. **Not seen by the other tracks:** on QL6, where a track has a fast cluster
+(|v − med| ≥ 150), the two other tracks show the usual noise (median deviation 28–37 mm/yr) with the same sign on
+41–63 % of them, near chance, even between asc 54 and asc 155 (almost the same line of sight). Likely a DS phase
+drift (soil moisture / vegetation in the rainy season, phase-linking bias); not proven.
+
+Single-track filters do not separate them: the product's spatial filter (> 4 MAD of the neighbours) has a threshold
+of 130–180 mm/yr on QL6 (4-month noise); requiring a supporting neighbour within 45 m removes only 10–20 % of them
+(the cluster supports itself). Lowering thresholds would cut real slides.
+
+**N4 plan** (projects with ≥ 2 tracks over the same ground):
+
+1. **C1 flag:** after the products of all tracks, for every point with |v − local median| ≥ max(100 mm/yr, 4σ of its
+   own series), the deviation of each other track within 50 m against its own local noise. Flag `extra_cross_track`
+   = 0 (confirmed by at least one other track at ≥ 3σ), 1 (not confirmed), NaN (no other track there). Geometry-free:
+   any sign (asc / desc see east-west motion with opposite signs; a slide may project weakly on one track, rarely on
+   all).
+2. **C2 view:** the web map hides `extra_cross_track = 1` by default (toggle to show); the points stay in the
+   product and the export.
+3. **C3 check:** QL6 (3 tracks) and HCMC (2): share flagged, the |v| ≥ 200 left, and the surveyed QL6 slides and the
+   HCMC subsidence bowl must not be flagged.
+4. Fixed before the run: C1 is kept if it flags ≥ 70 % of the |v − med| ≥ 200 points and < 2 % of all points.
+   **Review gate after C3.**
+
+Risk: a motion almost perpendicular to the line of sight of every other track is flagged; with a single track
+nothing is flagged. Longer series (~1 year) will expose drifting clusters by themselves (not linear).
