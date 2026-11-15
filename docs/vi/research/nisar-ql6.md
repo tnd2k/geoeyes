@@ -319,3 +319,17 @@ kia chỉ đạt được ở 5 % vị trí ngẫu nhiên của chính nó (QL6:
   với tham chiếu: desc −28,7, asc +5,4 mm/năm LOS (SARPROZ −15..−25). Với 6 ngày (asc, 0,26 năm) và 10 ngày (desc,
   0,33 năm), nhiễu cục bộ (18–25 mm/năm mỗi track) lớn ngang độ lún: hai track chưa thể khớp. Còn mở: chọn hiệu chỉnh
   tầng điện ly theo từng lượt dựa trên lớp độ bất định của GUNW; tham chiếu rộng hơn.
+
+### Kế hoạch N5: chọn hiệu chỉnh tầng điện ly theo từng cặp (chủ dự án, 2026-11-15, hướng 1)
+
+- **Lớp độ bất định của GUNW không quyết định được:** trung vị trên cửa sổ là 0,8–2,6 rad ở mọi track, lớn hơn biến
+  thiên của màn ở quy mô cửa sổ (std 0,04–3 rad) ngay cả nơi hiệu chỉnh rõ ràng có ích (HCM desc 47: std 0,14–0,77 rad so
+  với 1,0–1,26; hiệu chỉnh −98 → −34 mm/năm trên 10 km). Nó mô tả sai số tuyệt đối trên frame hơn 100 km. NISAR chỉ xử lý
+  các cặp liên tiếp (24 / 36 ngày chỉ khi thiếu ngày): không khép vòng được.
+- **Quy tắc từ dữ liệu:** ở quy mô 15 km tầng điện ly là mặt phẳng. Với mỗi cặp liên tiếp, độ dốc pha của giao thoa đã
+  cuộn (trung bình tích của các pixel multilook kề nhau trên ô kết hợp tốt, không unwrap) so với độ dốc của màn GUNW của
+  cặp đó; màn được dùng khi |g_dữ liệu − g_màn| < |g_dữ liệu| (nó giải thích được một phần mặt phẳng của dữ liệu), ngược
+  lại cặp đó không được hiệu chỉnh trong chuỗi.
+- **Các bước:** I1 script phân tích trên năm track (quyết định, rồi arcnet với các màn được chọn, deramp none); I2 giữ
+  nếu mặt phẳng vận tốc không lớn hơn giá trị nhỏ hơn của "tất cả" / "không" + 10 mm/năm trên 10 km ở mọi track và asc/desc
+  HCM khớp hơn; rồi `[stack] ionosphere_select = "gradient"` (preset NISAR). **Điểm dừng sau I1.**

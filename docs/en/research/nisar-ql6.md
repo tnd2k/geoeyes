@@ -327,3 +327,17 @@ Changed to an empirical threshold: the departure the other track reaches at only
   With 6 (asc, 0.26 yr) and 10 dates (desc, 0.33 yr) the local noise (18–25 mm/yr per track) is as large as the
   subsidence: the tracks cannot agree yet. Open: an ionosphere choice per pass from the GUNW uncertainty layer; a
   wider reference.
+
+### N5 plan: ionosphere chosen per pair (owner, 2026-11-15, option 1)
+
+- **The GUNW uncertainty layer cannot decide:** its median over the window is 0.8–2.6 rad on every track, above the
+  window-scale variation of the screens (std 0.04–3 rad) even where the correction clearly helps (HCMC desc 47: std
+  0.14–0.77 rad against 1.0–1.26; correction −98 → −34 mm/yr per 10 km). It describes the absolute error over the
+  100+ km frame. NISAR processes only the consecutive pairs (24 / 36 days only across missing dates): no closure.
+- **Rule from the data:** at 15 km the ionosphere is a plane. For every consecutive pair, the phase gradient of the
+  wrapped interferogram (mean product of neighbouring multilooked pixels on coherent cells, no unwrapping) against
+  the gradient of the pair's GUNW screen; the screen is used when |g_data − g_screen| < |g_data| (it explains part of
+  the data's plane), else the pair is left uncorrected in the chain.
+- **Steps:** I1 analysis script on the five tracks (decisions, then arcnet with the selected screens, deramp none);
+  I2 kept if the velocity plane is no larger than the smaller of "all" / "none" + 10 mm/yr per 10 km on every track
+  and HCMC asc/desc agree better; then `[stack] ionosphere_select = "gradient"` (NISAR preset). **Gate after I1.**
