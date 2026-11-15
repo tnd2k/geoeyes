@@ -109,3 +109,25 @@ asc 54 has the highest linked coherence (439 k DS candidates even at 0.7); at 0.
 unwrapping on four steps. v2 keeps one block on the west edge one cycle off on the first step (2026-06-17 → 06-29),
 which offsets the whole series of that block (≈ +200 mm/yr there), and its ramp trend was kept ("plane depends on
 the frame"). The project now has `ds_coherence_min = 0.7` for all tracks; desc 76 and asc 155 were made at 0.5.
+
+## N2b: velocities of hundreds of mm/yr (owner, 2026-11-15)
+
+- **Not single-point cycle errors:** only 11–42 % of the points with |v| > 100 mm/yr carry a whole-cycle step against
+  their 100 m neighbourhood; whole regions are fast (asc 54: 34 % of the points).
+- **Cause: the AOI-window split-spectrum, pair by pair against the GUNW screens:** asc 54 2026-07-23/08-16 1.80 rad
+  against 0.15 (r 0.13), 08-16/08-28 0.93 against 0.11; desc 76 2026-06-19/07-01 r −0.93; good on strong dusk pairs
+  (r 0.93–1.00), noise on the weak dawn ones. The single-pair validation of N1b (r 1.00) had picked the best pair.
+- **Fix:** `[stack] ionosphere = "gunw"` (now the preset): the GUNW `ionospherePhaseScreen` of the consecutive pairs,
+  chained (through dates the stack left out). Dates without a chain to the reference (the latest acquisition, not yet
+  paired by NISAR) are left out until NISAR processes the pair: leaving them uncorrected made a 40–60 mm ramp (HCMC
+  desc 47), the main / side band fallback raised the velocity NMAD from 20.9 to 37.6 mm/yr (QL6 desc 76).
+- **Phase sign confirmed on HCMC Binh Chanh:** of the 185–188 cells in the lowest 5 % of either track, 67–71 % are
+  negative on both tracks and 0 % positive on both (subsidence is vertical, both tracks see it with the same sign);
+  south Binh Chanh against the reference area: about −5 to −7 mm of vertical in 4 months (≈ −15 to −20 mm/yr,
+  SARPROZ −15 to −25).
+- **What 4 months can give:** over the same period S1 velocities also spread ±16–17 mm/yr (NMAD; 0.7 over 2023–2026).
+  NISAR spreads 21–43 mm/yr depending on which end dates the series has: a 4-month linear rate is set by the
+  atmosphere of its first and last dates (desc 47 / desc 76 at ~18:40 local in the rainy season: convective delays,
+  which no split-spectrum removes; HCMC desc 47 keeps a −30..−50 mm east-edge band that asc 155 does not see).
+  NISAR desc ≈ S1 asc geometry and NISAR asc ≈ S1 desc (NISAR looks left). Until a year of data: read local
+  differences (site vs 100–500 m ring, 1.5–5.5 mm per date on QL6) and steps, not rates.
