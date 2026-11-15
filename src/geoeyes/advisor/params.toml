@@ -1377,8 +1377,8 @@ typical_vi = "1000"
 related = ["arcnet.edge_max_m"]
 
 [arcnet.deramp]
-help = "Ramp of the network series: none, or auto (the ramp selection of the ps engine)"
-help_vi = "Ramp của chuỗi thời gian mạng: none, hoặc auto (chọn ramp như engine ps)"
+help = "Ramp of the network series: none, auto (the ramp selection of the ps engine) or plane (auto + the velocity plane always removed)"
+help_vi = "Ramp của chuỗi thời gian mạng: none, auto (chọn ramp như engine ps) hoặc plane (auto + luôn loại mặt phẳng vận tốc)"
 use = "auto removes the plane of every date that is not a steady trend; the trend only with deramp_allow_planar."
 use_vi = "auto loại mặt phẳng của từng ngày không thuộc xu hướng ổn định; xu hướng chỉ bị loại khi bật deramp_allow_planar."
 risk = "A plane can be real deformation (a bowl wider than the frame)."

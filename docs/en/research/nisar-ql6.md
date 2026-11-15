@@ -311,3 +311,19 @@ Changed to an empirical threshold: the departure the other track reaches at only
 - **C3:** surveyed QL6 sites (7): one or two isolated flagged points within 100 m of one site per track, a different
   site on each track (125+940: −146 / −112 mm/yr on desc 76; 124+300: −81 on asc 54; 129+500: −154 on asc 155),
   while the site medians are +18..+26 mm/yr: no site motion is hidden. **Review gate.**
+
+### HCMC: asc and desc unlike, a W-E ramp on asc (owner, 2026-11-15)
+
+- arcnet without ramp removal, with and without the GUNW correction (velocity plane, mm/yr per 10 km, E / N):
+  asc 155 −68 / +12 corrected, −7 / +45 uncorrected; desc 47 −34 / −4 corrected, −98 / +3 uncorrected. The GUNW
+  screens help on the dusk descending passes but add a W-E (range) ramp on the dawn ascending passes, whose ionosphere
+  (0.6–2 rad) is below the screens' own stated uncertainty (1.4–3.3 rad).
+- Ramp auto kept these trends ("plane depends on the frame", 16 km frame). New `[arcnet] deramp = "plane"`
+  (engine 0.4): as auto, and the robust velocity plane (500 m cells) always removed; set for hcmbinhchanh_nisar
+  (subsidence of Binh Chanh is local). Removed: desc −44 E / −16 N, asc −95 E / +55 N mm/yr per 10 km.
+- After it the tracks still differ: 300 m cells correlate +0.14 (difference NMAD 18 mm/yr). desc sits ~36 mm/yr below
+  asc over the scene: around the reference (SARPROZ point, r 300 m) desc is ~+30 mm/yr above its surroundings, which
+  shifts the whole map. South Binh Chanh against the reference: desc −28.7, asc +5.4 mm/yr LOS (SARPROZ −15..−25).
+  With 6 (asc, 0.26 yr) and 10 dates (desc, 0.33 yr) the local noise (18–25 mm/yr per track) is as large as the
+  subsidence: the tracks cannot agree yet. Open: an ionosphere choice per pass from the GUNW uncertainty layer; a
+  wider reference.

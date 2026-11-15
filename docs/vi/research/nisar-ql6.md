@@ -304,3 +304,18 @@ kia chỉ đạt được ở 5 % vị trí ngẫu nhiên của chính nó (QL6:
 - **C3:** các vị trí khảo sát QL6 (7): mỗi track có một hai điểm lẻ bị đánh dấu trong 100 m quanh một vị trí, mỗi track
   một vị trí khác nhau (125+940: −146 / −112 mm/năm ở desc 76; 124+300: −81 ở asc 54; 129+500: −154 ở asc 155), trong khi
   trung vị của các vị trí là +18..+26 mm/năm: không chuyển động nào của vị trí bị che. **Điểm dừng để duyệt.**
+
+### HCM: asc và desc không giống nhau, asc có ramp tây–đông (chủ dự án, 2026-11-15)
+
+- arcnet không loại ramp, có và không có hiệu chỉnh GUNW (mặt phẳng vận tốc, mm/năm trên 10 km, Đ / B): asc 155
+  −68 / +12 khi hiệu chỉnh, −7 / +45 khi không; desc 47 −34 / −4 khi hiệu chỉnh, −98 / +3 khi không. Màn GUNW có ích cho
+  lượt desc chiều tối nhưng thêm một ramp tây–đông (theo range) vào lượt asc rạng sáng, vốn có tầng điện ly (0,6–2 rad)
+  nhỏ hơn cả độ bất định mà chính màn GUNW ghi (1,4–3,3 rad).
+- Ramp auto giữ các xu hướng này ("plane depends on the frame", khung 16 km). Tuỳ chọn mới `[arcnet] deramp = "plane"`
+  (engine 0.4): như auto, và luôn loại mặt phẳng vận tốc robust (ô 500 m); đặt cho hcmbinhchanh_nisar (lún ở Bình Chánh
+  là cục bộ). Đã loại: desc −44 Đ / −16 B, asc −95 Đ / +55 B mm/năm trên 10 km.
+- Sau đó hai track vẫn khác: ô 300 m tương quan +0,14 (NMAD hiệu 18 mm/năm). desc thấp hơn asc ~36 mm/năm trên cả khung:
+  quanh điểm tham chiếu (điểm SARPROZ, r 300 m) desc cao hơn xung quanh ~+30 mm/năm, kéo lệch cả bản đồ. Nam Bình Chánh so
+  với tham chiếu: desc −28,7, asc +5,4 mm/năm LOS (SARPROZ −15..−25). Với 6 ngày (asc, 0,26 năm) và 10 ngày (desc,
+  0,33 năm), nhiễu cục bộ (18–25 mm/năm mỗi track) lớn ngang độ lún: hai track chưa thể khớp. Còn mở: chọn hiệu chỉnh
+  tầng điện ly theo từng lượt dựa trên lớp độ bất định của GUNW; tham chiếu rộng hơn.
