@@ -271,3 +271,28 @@ of 130–180 mm/yr on QL6 (4-month noise); requiring a supporting neighbour with
 
 Risk: a motion almost perpendicular to the line of sight of every other track is flagged; with a single track
 nothing is flagged. Longer series (~1 year) will expose drifting clusters by themselves (not linear).
+
+### N4 C1 result (2026-11-15)
+
+`products/cross_track.py`, run at the end of `geoeyes run` when ≥ 2 tracks have a product (column
+`extra_cross_track`, `cross_track.json` in the product). First variant (confirmation ≥ max(30 mm/yr, 3σ of the
+mean)): 54–57 % of the QL6 fast points flagged, because the other track's own clustered noise confirmed by chance.
+Changed to an empirical threshold: the departure the other track reaches at only 5 % of random places of its own
+(QL6: 45–59 mm/yr; HCMC: the 30 mm/yr floor).
+
+| Track | candidates | flagged (share of all points) | fast (|v − local median| ≥ 200) | flagged | confirmed | no other track |
+|---|---|---|---|---|---|---|
+| QL6 desc 76 | 2 265 | 1 573 (0.72 %) | 153 | 68 % | 22 % | 10 % |
+| QL6 asc 54 | 3 776 | 2 791 (1.20 %) | 321 | 67 % | 21 % | 11 % |
+| QL6 asc 155 | 2 872 | 2 253 (1.15 %) | 327 | 65 % | 30 % | 6 % |
+| HCMC desc 47 | 81 | 36 (0.01 %) | 8 | 0 % | 75 % | 25 % |
+| HCMC asc 155 | 645 | 240 (0.08 %) | 42 | 14 % | 21 % | 64 % |
+
+- **Rule fixed before the run not met:** 65–68 % of the fast QL6 points flagged (target ≥ 70 %); the share of all
+  points is well under 2 %.
+- The QL6 confirmations are weak: between asc 54 and asc 155 (almost the same line of sight, a real motion should
+  give the same rate) only 62–68 % have the same sign and the other track's departure is 0.19–0.30 of the point's.
+- HCMC: few fast points, mostly confirmed (desc 47) or outside the other track (asc 155, 6 dates).
+- Products of QL6 and HCMC carry the column (nothing hidden yet: C2 not done). **Review gate:** accept C1 as is,
+  or make the confirmation geometry-aware for tracks of the same pass direction (rate ratio), which the plan had
+  left out.

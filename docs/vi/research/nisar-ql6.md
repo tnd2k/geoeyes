@@ -267,3 +267,26 @@ cả vùng trượt thật.
 
 Rủi ro: chuyển động gần như vuông góc với hướng nhìn của mọi track khác sẽ bị đánh dấu nhầm; dự án một track thì không
 điểm nào bị đánh dấu. Chuỗi dài hơn (~1 năm) sẽ tự làm lộ các cụm trôi (không tuyến tính).
+
+### Kết quả N4 C1 (2026-11-15)
+
+`products/cross_track.py`, chạy ở cuối `geoeyes run` khi có ≥ 2 track có product (cột `extra_cross_track`,
+`cross_track.json` trong product). Bản đầu (xác nhận khi ≥ max(30 mm/năm, 3σ của trung bình)): chỉ đánh dấu 54–57 % số
+điểm nhanh ở QL6, vì chính các cụm nhiễu của track kia xác nhận ngẫu nhiên. Đổi sang ngưỡng thực nghiệm: độ lệch mà track
+kia chỉ đạt được ở 5 % vị trí ngẫu nhiên của chính nó (QL6: 45–59 mm/năm; HCM: mức sàn 30 mm/năm).
+
+| Track | ứng viên | bị đánh dấu (tỷ lệ trên mọi điểm) | nhanh (|v − trung vị cục bộ| ≥ 200) | bị đánh dấu | được xác nhận | không có track khác |
+|---|---|---|---|---|---|---|
+| QL6 desc 76 | 2 265 | 1 573 (0,72 %) | 153 | 68 % | 22 % | 10 % |
+| QL6 asc 54 | 3 776 | 2 791 (1,20 %) | 321 | 67 % | 21 % | 11 % |
+| QL6 asc 155 | 2 872 | 2 253 (1,15 %) | 327 | 65 % | 30 % | 6 % |
+| HCM desc 47 | 81 | 36 (0,01 %) | 8 | 0 % | 75 % | 25 % |
+| HCM asc 155 | 645 | 240 (0,08 %) | 42 | 14 % | 21 % | 64 % |
+
+- **Chưa đạt quy tắc cố định trước:** chỉ 65–68 % số điểm nhanh ở QL6 bị đánh dấu (mục tiêu ≥ 70 %); tỷ lệ trên mọi điểm
+  thấp hơn nhiều so với 2 %.
+- Các xác nhận ở QL6 yếu: giữa asc 54 và asc 155 (hướng nhìn gần như nhau, chuyển động thật phải cho cùng vận tốc) chỉ
+  62–68 % cùng dấu và độ lệch của track kia chỉ bằng 0,19–0,30 độ lệch của điểm.
+- HCM: ít điểm nhanh, phần lớn được xác nhận (desc 47) hoặc nằm ngoài track kia (asc 155, 6 ngày).
+- Product QL6 và HCM đã có cột này (chưa ẩn gì: chưa làm C2). **Điểm dừng để duyệt:** chấp nhận C1 như hiện tại, hoặc
+  cho phép xác nhận theo hình học với các track cùng chiều bay (tỷ lệ vận tốc), điều mà kế hoạch đã để ngoài.
