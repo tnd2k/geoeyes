@@ -21,7 +21,7 @@ from geoeyes.processing.arcnet import solve
 
 log = logging.getLogger(__name__)
 
-ENGINE = "geoeyes-arcnet/0.3"                  # 0.2: outlier floor, cut-guard; 0.3: cycle correction, series γ
+ENGINE = "geoeyes-arcnet/0.4"                  # 0.2 outlier floor; 0.3 cycle correction, series γ; 0.4 deramp plane
 DAYS_PER_YEAR = 365.25
 ROWS = 256                                    # rows of the stack read at a time
 
@@ -181,13 +181,26 @@ def run(store, out_dir: str | Path, arc, *, da_max: float, ds_min: float | None,
     disp = (phi[on] * wl / (4 * np.pi) * 1000.0)                           # mm, + toward the satellite
     xs, ys = x[on], y[on]
     ramp_info = {"mode": arc.deramp}
-    if arc.deramp == "auto" and nd >= 4:
+    if arc.deramp in ("auto", "plane") and nd >= 4:
         from geoeyes.processing.ps.steps.ramp import RampAutoParams, auto_ramp
         r = auto_ramp(xs / 1000.0, ys / 1000.0, disp[:, 1:], t[1:], mm_per_unit=1.0,
                       params=RampAutoParams(allow_planar=bool(arc.deramp_allow_planar)))
         disp[:, 1:] -= np.nan_to_num(r.ph_ramp)
         ramp_info.update(r.summary())
         say(f"arcnet: ramp auto: rest removed, trend {'removed' if r.trend_removed else 'kept'} ({r.reason})")
+        if arc.deramp == "plane" and not r.trend_removed:
+            # the velocity plane (robust, on 500 m cell medians) removed whatever the frame test says: small frames
+            # whose deformation is local (HCMC Binh Chanh, 16 km: the GUNW screens of the dawn passes left a W-E
+            # ramp of 60-70 mm/yr per 10 km that the frame test could not call planar)
+            from geoeyes.processing.ps.steps.ramp import cell_medians, robust_plane
+            tc_ = t - t.mean()
+            v_ = disp @ tc_ / (tc_ @ tc_)
+            cx, cy, cv, _ = cell_medians(xs / 1000.0, ys / 1000.0, v_, 0.5, 5)
+            cpl = robust_plane(cx, cy, cv)
+            pl = cpl[1] * (xs / 1000.0) + cpl[2] * (ys / 1000.0)
+            disp -= np.outer(pl, t - t[0])
+            ramp_info["plane_removed_mm_yr_per_10km"] = [round(10 * float(cpl[1]), 2), round(10 * float(cpl[2]), 2)]
+            say(f"arcnet: velocity plane removed ({10 * cpl[1]:+.1f} E, {10 * cpl[2]:+.1f} N mm/yr per 10 km)")
     base = np.flatnonzero(np.isin(np.flatnonzero(on), integ.ref)) if integ.ref.size else np.arange(len(xs))
     disp -= disp[base].mean(0)
     disp -= disp[:, :1]

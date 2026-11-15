@@ -293,7 +293,9 @@ class ArcnetSection(_Section):
     # the mean of the network
     reference: tuple[float, float] | None = None
     ref_radius_m: float = Field(300.0, gt=0)
-    deramp: Literal["none", "auto"] = "none"           # "auto": the ramp selection of the ps engine on the series
+    # "auto": the ramp selection of the ps engine on the series; "plane": as auto, and the velocity plane always
+    # removed (small frames with local deformation, where the frame test cannot call a ramp planar)
+    deramp: Literal["none", "auto", "plane"] = "none"
     deramp_allow_planar: bool = False
 
 
